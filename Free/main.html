@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StockLedger — Inventory & Sales</title>
+    <link rel="icon" href="https://favicon.io/emoji-favicons/box/" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js">
+    </script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
+    </script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
+    </script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
+    </script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js">
+    </script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js">
+    </script>
+    <!-- AdSense script -->
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3774020708077159" crossorigin="anonymous"></script>
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+    <!-- ===== LOADING OVERLAY ===== -->
+    <div id="loadingOverlay" style="display:none">
+        <div class="box">
+            <div class="spinner-border text-success" role="status"></div>
+            <span id="loadingText">Loading…</span>
+        </div>
+    </div>
+
+    <!-- ===== TOASTS ===== -->
+    <div id="toastStack"></div>
+
+    <!-- ===== AUTH ===== -->
+    <div id="authScreen">
+        <div class="auth-card">
+            <div class="auth-brand">
+                <div class="glyph"><i class="bi bi-boxes"></i></div>
+                <div class="word">Stock<span>Ledger</span></div>
+            </div>
+            <div id="loginPane">
+                <h5 class="mb-1">Sign in</h5>
+                <p class="text-muted small mb-3">Use the account your admin created.</p>
+                <form id="loginForm">
+                    <div class="mb-3">
+                        <label class="form-label small">Email</label>
+                        <input type="email" class="form-control" id="loginEmail" required autocomplete="username" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small">Password</label>
+                        <input type="password" class="form-control" id="loginPassword" required autocomplete="current-password" />
+                    </div>
+                    <div id="loginError" class="text-danger small mb-2" style="display:none"></div>
+                    <button type="submit" class="btn btn-brand w-100" id="loginBtn">Sign in</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== APP SHELL ===== -->
+    <div id="appShell">
+        <!-- SIDEBAR with display ad at bottom -->
+        <aside class="sidebar" id="sidebar">
+            <div class="brand-row">
+                <div class="glyph"><i class="bi bi-boxes"></i></div>
+                <div class="word">Stock<span>Ledger</span></div>
+            </div>
+            <nav class="sidebar-nav" id="sidebarNav">
+                <div class="nav-section-label">Overview</div>
+                <a class="nav-link active" data-view="dashboard"><i class="bi bi-grid-1x2"></i> Dashboard</a>
+
+                <div class="nav-section-label">Operations</div>
+                <a class="nav-link" data-view="pos"><i class="bi bi-cart3"></i> Checkout / POS</a>
+                <a class="nav-link" data-view="products"><i class="bi bi-box-seam"></i> Products</a>
+                <a class="nav-link manager-only" data-view="stocklogs"><i class="bi bi-arrow-left-right"></i> Stock In / Out</a>
+                <a class="nav-link" data-view="sales"><i class="bi bi-receipt"></i> Sales Ledger</a>
+                <a class="nav-link" data-view="customers"><i class="bi bi-people"></i> Customers</a>
+                <a class="nav-link manager-only" data-view="suppliers"><i class="bi bi-truck"></i> Suppliers</a>
+                <a class="nav-link manager-only" data-view="expiry"><i class="bi bi-calendar-x"></i> Expiry Alerts</a>
+                <a class="nav-link manager-only" data-view="market"><i class="bi bi-graph-up-arrow"></i> Market Research</a>
+
+                <div class="nav-section-label manager-only">Insights</div>
+                <a class="nav-link manager-only" data-view="reports"><i class="bi bi-bar-chart"></i> Reports</a>
+
+                <div class="nav-section-label">Team</div>
+                <a class="nav-link" data-view="notes"><i class="bi bi-sticky"></i> Notes</a>
+
+                <div class="nav-section-label admin-only">Administration</div>
+                <a class="nav-link admin-only" data-view="users"><i class="bi bi-people"></i> User Management</a>
+                <a class="nav-link admin-only" data-view="settings"><i class="bi bi-gear"></i> System Settings</a>
+                <a class="nav-link admin-only" data-view="activity"><i class="bi bi-clock-history"></i> Activity Log</a>
+
+                <div class="nav-section-label">Information</div>
+                <a class="nav-link" data-view="about"><i class="bi bi-info-circle"></i> About / Contact</a>
+            </nav>
+            <div class="sidebar-foot">
+                <span>Signed in as <span id="sidebarUserName">—</span></span>
+                <button class="dark-toggle-btn" id="darkToggleBtn" title="Toggle dark mode"><i class="bi bi-moon"></i></button>
+            </div>
+            <!-- Sidebar display ad (Add 1) -->
+            <div style="padding: 0.75rem 1.1rem; border-top: 1px solid rgba(255,255,255,0.08);">
+                <ins class="adsbygoogle"
+                     style="display:block"
+                     data-ad-client="ca-pub-3774020708077159"
+                     data-ad-slot="7365234098"
+                     data-ad-format="auto"
+                     data-full-width-responsive="true"></ins>
+            </div>
+        </aside>
+
+        <!-- MAIN AREA -->
+        <div class="main-area">
+            <div class="topbar">
+                <div class="d-flex align-items-center gap-2 min-width-0">
+                    <button class="btn btn-sm btn-outline-secondary sidebar-toggle-btn" id="sidebarToggleBtn"><i class="bi bi-list"></i></button>
+                    <h1 class="page-title text-truncate" id="pageTitle">Dashboard</h1>
+                </div>
+                <div class="topbar-right">
+                    <div class="dropdown">
+                        <button class="bell-btn" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bi bi-bell"></i>
+                            <span class="badge-count" id="lowStockBellCount" style="display:none">0</span>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end p-0" style="width:300px;max-width:90vw;">
+                            <div class="p-2 border-bottom fw-semibold small">Low stock alerts</div>
+                            <div id="lowStockDropdownList" style="max-height:280px;overflow-y:auto">
+                                <div class="p-3 text-muted small text-center">No low stock items.</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="dropdown">
+                        <div class="user-chip" data-bs-toggle="dropdown" aria-expanded="false">
+                            <div class="avatar" id="userAvatar">?</div>
+                            <div class="d-none d-sm-block">
+                                <div class="fw-semibold small" id="topbarUserName" style="line-height:1.1">—</div>
+                                <span class="role-pill" id="topbarRolePill">—</span>
+                            </div>
+                            <i class="bi bi-chevron-down small text-muted"></i>
+                        </div>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><span class="dropdown-item-text small text-muted" id="dropdownEmail">—</span></li>
+                            <li><hr class="dropdown-divider" /></li>
+                            <li><a class="dropdown-item" href="#" id="logoutBtn"><i class="bi bi-box-arrow-right me-2"></i>Sign out</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Display ad right below topbar (square) -->
+            <div class="content-pad" style="padding-top:0; margin-bottom:0.5rem;">
+                <ins class="adsbygoogle"
+                     style="display:block"
+                     data-ad-client="ca-pub-3774020708077159"
+                     data-ad-slot="6575877284"
+                     data-ad-format="auto"
+                     data-full-width-responsive="true"></ins>
+            </div>
+
+            <div class="content-pad">
+                <!-- ===== DASHBOARD ===== -->
+                <div class="app-view active" id="view-dashboard">
+                    <!-- Date filter row -->
+                    <div class="row g-2 mb-3 admin-only">
+                        <div class="col-12">
+                            <div class="panel" style="border:none; box-shadow:none; background:transparent; padding:0;">
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <label class="small fw-semibold me-1">📅 Date range</label>
+                                    <input type="date" class="form-control form-control-sm" id="dashDateFrom" style="width:auto;min-width:130px;" />
+                                    <span class="text-muted small">to</span>
+                                    <input type="date" class="form-control form-control-sm" id="dashDateTo" style="width:auto;min-width:130px;" />
+                                    <button class="btn btn-sm btn-brand" id="dashApplyBtn"><i class="bi bi-funnel"></i> Apply</button>
+                                    <button class="btn btn-sm btn-outline-secondary" id="dashResetBtn"><i class="bi bi-arrow-counterclockwise"></i> Reset</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- KPI row -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-lg-3 admin-only">
+                            <div class="kpi-card investment-highlight">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-width-0 ">
+                                        <div class="kpi-label">Purchases (period)</div>
+                                        <div class="kpi-value " id="kpiInvestment">—</div>
+                                        <div class="small text-muted" style="font-size:.6rem;">cost of items received in this range</div>
+                                    </div>
+                                    <div class="kpi-icon investment-icon flex-shrink-0"><i class="bi bi-cash-stack"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-3 admin-only">
+                            <div class="kpi-card kpi-amber">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-width-0">
+                                        <div class="kpi-label">Gross Profit (period)</div>
+                                        <div class="kpi-value" id="kpiGrossProfit">—</div>
+                                        <div class="small text-muted" style="font-size:.6rem;">revenue – COGS</div>
+                                    </div>
+                                    <div class="kpi-icon flex-shrink-0" style="background:var(--amber-soft);color:#8a5f17"><i class="bi bi-piggy-bank"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-lg-3">
+                            <div class="kpi-card kpi-amber">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-width-0">
+                                        <div class="kpi-label">Low stock</div>
+                                        <div class="kpi-value" id="kpiLowStock">0</div>
+                                    </div>
+                                    <div class="kpi-icon flex-shrink-0" style="background:var(--amber-soft);color:#8a5f17"><i class="bi bi-exclamation-triangle"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-3 admin-only">
+                            <div class="kpi-card kpi-danger">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-width-0">
+                                        <div class="kpi-label">Total Loss (period)</div>
+                                        <div class="kpi-value" id="kpiTotalLoss">—</div>
+                                    </div>
+                                    <div class="kpi-icon flex-shrink-0" style="background:var(--danger-soft);color:var(--danger)"><i class="bi bi-arrow-down-circle"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Revenue Chart + Gross Profit Chart -->
+                    <div class="row g-3">
+                        <div class="col-lg-6 admin-only">
+                            <div class="panel h-100">
+                                <div class="panel-head"><h5><i class="bi bi-graph-up-arrow me-2 text-success"></i>Revenue trend</h5></div>
+                                <div class="panel-body">
+                                    <div class="chart-wrap" style="height:240px">
+                                        <canvas id="revenueChart"></canvas>
+                                        <div class="empty-state" id="revenueChartEmpty" style="display:none">
+                                            <i class="bi bi-graph-up"></i>No sales data for this period.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-6 admin-only">
+                            <div class="panel h-100">
+                                <div class="panel-head">
+                                    <h5><i class="bi bi-piggy-bank me-2 text-warning"></i>Gross Profit trend</h5>
+                                    <span class="chart-total-label" id="gpChartTotal">TK. 0</span>
+                                </div>
+                                <div class="panel-body">
+                                    <div class="chart-wrap-dark" style="position:relative;width:100%;">
+                                        <div class="chart-wrap" style="height:200px;position:relative;">
+                                            <canvas id="grossProfitChartCanvas"></canvas>
+                                            <div class="empty-state" id="grossProfitChartEmpty" style="display:none;position:absolute;inset:0;background:var(--card);border-radius:var(--radius-sm);">
+                                                <i class="bi bi-piggy-bank"></i>No profit data for this period.
+                                            </div>
+                                        </div>
+                                        <div class="chart-day-labels" id="gpDayLabels">
+                                            <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Display ad between charts and low stock -->
+                    <div class="row g-3 mt-2">
+                        <div class="col-12">
+                            <ins class="adsbygoogle"
+                                 style="display:block"
+                                 data-ad-client="ca-pub-3774020708077159"
+                                 data-ad-slot="7365234098"
+                                 data-ad-format="auto"
+                                 data-full-width-responsive="true"></ins>
+                        </div>
+                    </div>
+
+                    <!-- Low stock watchlist + Stock movement summary -->
+                    <div class="row mt-3 ">
+                        <div class="col-lg-4 mb-3 mb-lg-0">
+                            <div class="panel h-100 low-stock-panel">
+                                <div id="lowstock" class="panel-head"><h5><i class="bi bi-exclamation-diamond me-2 text-warning"></i>Low stock watchlist</h5></div>
+                                <div class="panel-body p-0" id="dashLowStockList" style="max-height:300px;overflow-y:auto">
+                                    <div class="empty-state py-4"><i class="bi bi-check2-circle"></i>All stock levels look healthy.</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-8">
+                            <div class="panel h-100">
+                                <div class="panel-head"><h5><i class="bi bi-arrow-left-right me-2 text-success"></i>Stock movement summary (period)</h5></div>
+                                <div class="panel-body" id="stockMovementSummary">
+                                    <div class="empty-state py-3"><i class="bi bi-arrow-left-right"></i> Not enough data yet.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== POS ===== -->
+                <div class="app-view" id="view-pos">
+                    <div class="pos-grid">
+                        <div class="panel">
+                            <div class="panel-head">
+                                <h5><i class="bi bi-search me-2 text-success"></i>Find products</h5>
+                                <div class="d-flex gap-2 flex-wrap">
+                                    <input type="text" class="form-control form-control-sm" style="max-width:180px;min-width:120px;" id="posSearch" placeholder="Search name or SKU…" />
+                                    <button class="btn btn-sm btn-outline-secondary" id="barcodeScanBtn"><i class="bi bi-qr-code"></i> Scan</button>
+                                </div>
+                            </div>
+                            <div class="panel-body">
+                                <div class="row g-2" id="posProductGrid"></div>
+                                <!-- In-feed ad will be injected by JavaScript inside the grid -->
+                            </div>
+                        </div>
+                        <div class="panel">
+                            <div class="panel-head">
+                                <h5><i class="bi bi-cart3 me-2 text-success"></i>Cart</h5>
+                                <button class="btn btn-sm btn-outline-secondary" id="clearCartBtn"><i class="bi bi-x-lg"></i> Clear</button>
+                            </div>
+                            <div class="panel-body">
+                                <div id="cartLines"><div class="empty-state py-4"><i class="bi bi-cart-x"></i>Cart is empty. Tap a product to add it.</div></div>
+                                <hr />
+                                <!-- Customer selection -->
+                                <div class="mb-2">
+                                    <label class="form-label small">Customer <span class="text-muted fw-normal">(optional)</span></label>
+                                    <div class="pos-customer-row">
+                                        <div class="customer-search-wrap">
+                                            <input type="text" class="form-control form-control-sm" id="posCustomerSearch" placeholder="Search by name or phone…" list="posCustomerList" autocomplete="off" />
+                                            <datalist id="posCustomerList"></datalist>
+                                        </div>
+                                        <button class="btn btn-sm btn-outline-secondary" id="posCustomerClearBtn" title="Clear customer"><i class="bi bi-x"></i></button>
+                                    </div>
+                                    <input type="hidden" id="posCustomerId" />
+                                    <div id="posCustomerInfo" style="display:none;" class="mt-1">
+                                        <span class="customer-info-badge"><i class="bi bi-person-check"></i> <span id="posCustomerName"></span> · Balance: <span id="posCustomerBalance" class="customer-balance"></span></span>
+                                    </div>
+                                </div>
+
+                                <div class="row g-2 mb-2">
+                                    <div class="col-6">
+                                        <label class="form-label small mb-1">Discount</label>
+                                        <div class="input-group input-group-sm">
+                                            <input type="number" min="0" step="0.01" class="form-control" id="posDiscount" value="0" />
+                                            <select class="form-select" id="posDiscountType" style="max-width:80px">
+                                                <option value="amount">Flat</option>
+                                                <option value="percent">%</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small mb-1">Amount tendered</label>
+                                        <input type="number" min="0" step="0.01" class="form-control form-control-sm" id="posTendered" placeholder="0.00" />
+                                    </div>
+                                </div>
+                                <div class="row g-2 mb-2">
+                                    <div class="col-6">
+                                        <label class="form-label small mb-1">Payment method</label>
+                                        <select class="form-select form-select-sm" id="posPaymentMethod">
+                                            <option value="Cash">Cash</option>
+                                            <option value="Card">Card</option>
+                                            <option value="Mobile Money">Mobile Money</option>
+                                            <option value="Credit">Credit</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small mb-1">&nbsp;</label>
+                                        <div class="d-flex align-items-center h-100">
+                                            <span class="small text-muted">Receipt # will be generated</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="d-flex justify-content-between small mb-1"><span>Subtotal</span><span class="mono" id="posSubtotal">0.00</span></div>
+                                <div class="d-flex justify-content-between small mb-1"><span>Discount</span><span class="mono" id="posDiscountOut">0.00</span></div>
+                                <div class="d-flex justify-content-between fw-bold mb-2"><span>Total due</span><span class="mono" id="posTotal">0.00</span></div>
+                                <div class="d-flex justify-content-between small mb-1 text-muted"><span>Change due</span><span class="mono" id="posChange">0.00</span></div>
+                                <div id="posWarning" class="alert alert-warning py-2 small mt-2" style="display:none"></div>
+                                <button class="btn btn-brand w-100 mt-2" id="completeSaleBtn"><i class="bi bi-check2-circle me-1"></i> Complete sale</button>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Barcode modal -->
+                    <div class="modal fade" id="barcodeModal" tabindex="-1">
+                        <div class="modal-dialog modal-sm" style="max-width:420px;">
+                            <div class="modal-content" style="border-radius:16px;overflow:hidden;background:transparent;border:none;">
+                                <div class="modal-header" style="background:var(--card);border-bottom:1px solid var(--line);border-radius:16px 16px 0 0;">
+                                    <h5 class="modal-title"><i class="bi bi-upc-scan me-2 text-success"></i>Scan barcode</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body" style="padding:0;background:#000;border-radius:0 0 16px 16px;position:relative;" id="barcodeReader">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== PRODUCTS ===== -->
+                <div class="app-view" id="view-products">
+                    <!-- Display ad above products table -->
+                    <div class="mb-3">
+                        <ins class="adsbygoogle"
+                             style="display:block"
+                             data-ad-client="ca-pub-3774020708077159"
+                             data-ad-slot="6575877284"
+                             data-ad-format="auto"
+                             data-full-width-responsive="true"></ins>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head">
+                            <h5><i class="bi bi-box-seam me-2 text-success"></i>Products</h5>
+                            <div class="d-flex gap-2 flex-wrap">
+                                <input type="text" class="form-control form-control-sm" style="width:200px;max-width:100%;" id="productSearch" placeholder="Search products…" />
+                                <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#categoryModal"><i class="bi bi-tags"></i> Categories</button>
+                                <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#importModal"><i class="bi bi-upload"></i> Import</button>
+                                <button class="btn btn-sm btn-brand manager-only" data-bs-toggle="modal" data-bs-target="#productModal" id="openAddProductBtn"><i class="bi bi-plus-lg"></i> Add product</button>
+                            </div>
+                        </div>
+                        <div class="panel-body table-responsive">
+                            <table class="table app-table">
+                                <thead><tr><th>Image</th><th>Product</th><th>SKU</th><th>Category</th><th>Supplier</th><th class="num">Price</th><th class="num">Stock</th><th>Status</th><th class="manager-only text-end">Actions</th></tr></thead>
+                                <tbody id="productsTableBody"></tbody>
+                            </table>
+                            <div class="empty-state" id="productsEmptyState" style="display:none"><i class="bi bi-box-seam"></i>No products yet.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== STOCK LOGS ===== -->
+                <div class="app-view manager-only" id="view-stocklogs">
+                    <!-- Display ad -->
+                    <div class="mb-3">
+                        <ins class="adsbygoogle"
+                             style="display:block"
+                             data-ad-client="ca-pub-3774020708077159"
+                             data-ad-slot="7365234098"
+                             data-ad-format="auto"
+                             data-full-width-responsive="true"></ins>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head">
+                            <h5><i class="bi bi-arrow-left-right me-2 text-success"></i>Stock in / out history</h5>
+                            <button class="btn btn-sm btn-brand" data-bs-toggle="modal" data-bs-target="#stockLogModal"><i class="bi bi-plus-lg"></i> Log stock movement</button>
+                        </div>
+                        <div class="panel-body table-responsive">
+                            <table class="table app-table">
+                                <thead><tr><th>Date</th><th>Product</th><th>Type</th><th class="num">Qty</th><th class="num">Unit Price</th><th class="num">New stock</th><th>Supplier</th><th>By</th><th>Note</th></tr></thead>
+                                <tbody id="stockLogsTableBody"></tbody>
+                            </table>
+                            <div class="empty-state" id="stockLogsEmptyState" style="display:none"><i class="bi bi-arrow-left-right"></i>No stock movements recorded yet.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== SALES LEDGER ===== -->
+                <div class="app-view" id="view-sales">
+                    <div class="panel">
+                        <div class="panel-head">
+                            <h5><i class="bi bi-receipt me-2 text-success"></i>Sales ledger</h5>
+                            <button class="btn btn-sm btn-outline-secondary" id="exportSalesBtn"><i class="bi bi-download"></i> Export CSV</button>
+                        </div>
+                        <div class="panel-body table-responsive">
+                            <table class="table app-table">
+                                <thead><tr><th>Date</th><th>Receipt</th><th>Cashier</th><th class="num">Items</th><th class="num">Discount</th><th class="num">Total</th><th>Payment</th><th class="admin-only text-end">Actions</th></tr></thead>
+                                <tbody id="salesTableBody"></tbody>
+                            </table>
+                            <div class="empty-state" id="salesEmptyState" style="display:none"><i class="bi bi-receipt"></i>No sales recorded yet.</div>
+                            <!-- In-feed ads will be injected by JavaScript inside the table -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== REPORTS ===== -->
+                <div class="app-view manager-only" id="view-reports">
+                    <!-- Display ad -->
+                    <div class="mb-3">
+                        <ins class="adsbygoogle"
+                             style="display:block"
+                             data-ad-client="ca-pub-3774020708077159"
+                             data-ad-slot="6575877284"
+                             data-ad-format="auto"
+                             data-full-width-responsive="true"></ins>
+                    </div>
+                    <div class="panel mb-3">
+                        <div class="panel-head">
+                            <h5><i class="bi bi-calendar-range me-2 text-success"></i>Date range</h5>
+                            <div class="date-range-bar">
+                                <label class="small">From</label>
+                                <input type="date" class="form-control form-control-sm" id="reportDateFrom" />
+                                <label class="small">To</label>
+                                <input type="date" class="form-control form-control-sm" id="reportDateTo" />
+                                <button class="btn btn-sm btn-brand" id="reportApplyBtn"><i class="bi bi-funnel"></i> Apply</button>
+                                <button class="btn btn-sm btn-outline-secondary" id="reportResetBtn"><i class="bi bi-arrow-counterclockwise"></i> Reset</button>
+                                <button class="btn btn-sm btn-outline-secondary" id="exportReportBtn"><i class="bi bi-download"></i> Export CSV</button>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Report KPIs -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-lg-3">
+                            <div class="kpi-card rep-investment-card">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-width-0">
+                                        <div class="kpi-label">Purchases (period)</div>
+                                        <div class="kpi-value" id="repInvestment">—</div>
+                                        <div class="small text-muted" style="font-size:.6rem;">cost of items received in this range</div>
+                                    </div>
+                                    <div class="kpi-icon flex-shrink-0" style="background:var(--brand-soft);color:var(--brand-dark)"><i class="bi bi-cash-stack"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-3">
+                            <div class="kpi-card">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-width-0">
+                                        <div class="kpi-label">Gross Profit</div>
+                                        <div class="kpi-value" id="repProfit">—</div>
+                                    </div>
+                                    <div class="kpi-icon flex-shrink-0" style="background:var(--amber-soft);color:#8a5f17"><i class="bi bi-piggy-bank"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-lg-3">
+                            <div class="kpi-card">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-width-0">
+                                        <div class="kpi-label">Total Revenue</div>
+                                        <div class="kpi-value" id="repRevenue">—</div>
+                                    </div>
+                                    <div class="kpi-icon flex-shrink-0" style="background:var(--info-soft);color:var(--info)"><i class="bi bi-graph-up-arrow"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-lg-3">
+                            <div class="kpi-card">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-width-0">
+                                        <div class="kpi-label">Total Sales</div>
+                                        <div class="kpi-value" id="repCount">0</div>
+                                    </div>
+                                    <div class="kpi-icon flex-shrink-0" style="background:var(--brand-soft);color:var(--brand-dark)"><i class="bi bi-receipt"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-6 col-lg-3">
+                            <div class="kpi-card kpi-neutral">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-width-0">
+                                        <div class="kpi-label">COGS (period)</div>
+                                        <div class="kpi-value" id="repCogsKpi">—</div>
+                                    </div>
+                                    <div class="kpi-icon flex-shrink-0" style="background:var(--brand-soft);color:var(--brand-dark)"><i class="bi bi-box-seam"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-lg-3">
+                            <div class="kpi-card kpi-neutral">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-width-0">
+                                        <div class="kpi-label">Avg. Sale Value</div>
+                                        <div class="kpi-value" id="repAvg">—</div>
+                                    </div>
+                                    <div class="kpi-icon flex-shrink-0" style="background:var(--info-soft);color:var(--info)"><i class="bi bi-calculator"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-lg-3">
+                            <div class="kpi-card kpi-danger">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-width-0">
+                                        <div class="kpi-label">Total Loss (sales + damages)</div>
+                                        <div class="kpi-value" id="repTotalLoss">—</div>
+                                    </div>
+                                    <div class="kpi-icon flex-shrink-0" style="background:var(--danger-soft);color:var(--danger)"><i class="bi bi-arrow-down-circle"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-lg-3">
+                            <div class="kpi-card kpi-amber">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-width-0">
+                                        <div class="kpi-label">Net Profit Margin</div>
+                                        <div class="kpi-value" id="repMargin">—</div>
+                                    </div>
+                                    <div class="kpi-icon flex-shrink-0" style="background:var(--amber-soft);color:#8a5f17"><i class="bi bi-percent"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-lg-3">
+                            <div class="kpi-card">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-width-0">
+                                        <div class="kpi-label">ROI</div>
+                                        <div class="kpi-value" id="repRoi">—</div>
+                                    </div>
+                                    <div class="kpi-icon flex-shrink-0" style="background:var(--brand-soft);color:var(--brand-dark)"><i class="bi bi-rocket-takeoff"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-head"><h5><i class="bi bi-trophy me-2 text-warning"></i>Top-selling products</h5></div>
+                        <div class="panel-body table-responsive">
+                            <table class="table app-table"><thead><tr><th>Product</th><th class="num">Units sold</th><th class="num">Revenue</th><th class="num">COGS</th><th class="num">Profit</th></tr></thead><tbody id="topProductsBody"></tbody></table>
+                            <div class="empty-state" id="topProductsEmpty" style="display:none"><i class="bi bi-bar-chart"></i>Not enough sales data yet.</div>
+                        </div>
+                    </div>
+                    <div class="panel mt-3">
+                        <div class="panel-head"><h5><i class="bi bi-clipboard-data me-2 text-success"></i>Profit & Loss (period)</h5></div>
+                        <div class="panel-body">
+                            <div class="row g-2">
+                                <div class="col-4"><span class="text-muted">Revenue</span><br /><strong id="repRevenueDetailed">—</strong></div>
+                                <div class="col-4"><span class="text-muted">COGS</span><br /><strong id="repCogs">—</strong></div>
+                                <div class="col-4"><span class="text-muted">Gross Profit</span><br /><strong id="repProfitLoss">—</strong></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel mt-3">
+                        <div class="panel-head"><h5><i class="bi bi-tags me-2 text-success"></i>Sales by category</h5></div>
+                        <div class="panel-body table-responsive">
+                            <table class="table app-table"><thead><tr><th>Category</th><th class="num">Units sold</th><th class="num">Revenue</th><th class="num">COGS</th><th class="num">Profit</th></tr></thead><tbody id="categorySalesBody"></tbody></table>
+                        </div>
+                    </div>
+                    <div class="panel mt-3">
+                        <div class="panel-head"><h5><i class="bi bi-cash-coin me-2 text-success"></i>Investment breakdown</h5></div>
+                        <div class="panel-body table-responsive">
+                            <table class="table app-table">
+                                <thead>
+                                    <tr>
+                                        <th>Product</th>
+                                        <th class="num">Qty received</th>
+                                        <th class="num">Stock</th>
+                                        <th class="num">Unit Cost</th>
+                                        <th class="num">Total Investment</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="investmentBreakdownBody"></tbody>
+                            </table>
+                            <div class="empty-state" id="investmentBreakdownEmpty" style="display:none"><i class="bi bi-cash-stack"></i>No products with cost data.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== NOTES ===== -->
+                <div class="app-view" id="view-notes">
+                    <div class="panel mb-3">
+                        <div class="panel-head">
+                            <h5><i class="bi bi-sticky me-2"></i>Team notes</h5>
+                            <button class="btn btn-sm btn-brand" data-bs-toggle="modal" data-bs-target="#addNoteModal"><i class="bi bi-plus-lg"></i> Add note</button>
+                        </div>
+                        <div class="panel-body"><div id="notesList" class="row g-3"><div class="col-12 empty-state"><i class="bi bi-sticky"></i>No notes yet. Add one to share with the team.</div></div></div>
+                        <!-- In-feed ads will be injected by JavaScript inside the notes grid -->
+                    </div>
+                </div>
+
+                <!-- ===== USER MANAGEMENT ===== -->
+                <div class="app-view admin-only" id="view-users">
+                    <div class="panel">
+                        <div class="panel-head">
+                            <h5><i class="bi bi-people me-2 text-success"></i>Team accounts</h5>
+                            <button class="btn btn-sm btn-brand" data-bs-toggle="modal" data-bs-target="#addUserModal"><i class="bi bi-person-plus"></i> Add team member</button>
+                        </div>
+                        <div class="panel-body table-responsive">
+                            <table class="table app-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th class="text-end">Actions</th></tr></thead><tbody id="usersTableBody"></tbody></table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== SETTINGS ===== -->
+                <div class="app-view admin-only" id="view-settings">
+                    <div class="panel" style="max-width:620px;">
+                        <div class="panel-head">
+                            <h5><i class="bi bi-gear me-2 text-success"></i>System settings</h5>
+                        </div>
+                        <div class="panel-body">
+                            <form id="settingsForm">
+                                <!-- Shop name -->
+                                <div class="mb-3">
+                                    <label class="form-label small">Shop / business name</label>
+                                    <input type="text" class="form-control" id="settingShopName" />
+                                </div>
+
+                                <!-- Currency symbol -->
+                                <div class="mb-3">
+                                    <label class="form-label small">Currency symbol</label>
+                                    <input type="text" class="form-control" id="settingCurrency" maxlength="5" style="max-width:120px" />
+                                </div>
+
+                                <!-- Low stock threshold -->
+                                <div class="mb-3">
+                                    <label class="form-label small">Low‑stock alert threshold (units)</label>
+                                    <input type="number" min="0" class="form-control" id="settingThreshold" style="max-width:160px" />
+                                </div>
+
+                                <!-- Gemini API Key -->
+                                <div class="mb-3">
+                                    <label class="form-label small">
+                                        Gemini API Key
+                                        <span class="text-muted">(for real‑time market research)</span>
+                                    </label>
+                                    <input type="text" class="form-control" id="settingGeminiKey"
+                                           placeholder="AIzaSy..." style="font-family:monospace;" />
+                                    <div class="form-text small">
+                                        Get your free key from
+                                        <a href="https://aistudio.google.com/apikey" target="_blank">Google AI Studio</a>.
+                                        This key is stored securely and used to power the AI Market Assistant with live search.
+                                    </div>
+                                </div>
+
+                                <button type="submit" class="btn btn-brand">
+                                    <i class="bi bi-save me-1"></i>Save settings
+                                </button>
+                            </form>
+
+                            <!-- DANGER ZONE: Delete all data -->
+                            <div class="danger-zone mt-4 pt-3 border-top">
+                                <h6 class="danger-zone-title"><i class="bi bi-exclamation-triangle-fill me-1"></i> Danger Zone</h6>
+                                <p class="small text-muted">
+                                    Permanently delete ALL data: products, sales, stock logs, notes, users,
+                                    activity logs, customers, suppliers, and settings. This action cannot be undone.
+                                </p>
+                                <button class="btn btn-danger" id="deleteAllDataBtn">
+                                    <i class="bi bi-trash3 me-1"></i> Delete All Data
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== ACTIVITY LOG ===== -->
+                <div class="app-view admin-only" id="view-activity">
+                    <div class="panel">
+                        <div class="panel-head"><h5><i class="bi bi-clock-history me-2 text-success"></i>System activity log</h5></div>
+                        <div class="panel-body table-responsive">
+                            <table class="table app-table"><thead><tr><th>Date</th><th>User</th><th>Action</th><th>Detail</th></tr></thead><tbody id="activityTableBody"></tbody></table>
+                            <div class="empty-state" id="activityEmptyState" style="display:none"><i class="bi bi-clock-history"></i>No activity recorded yet.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== CUSTOMERS ===== -->
+                <div class="app-view" id="view-customers">
+                    <div class="panel">
+                        <div class="panel-head">
+                            <h5><i class="bi bi-people me-2 text-success"></i>Customers</h5>
+                            <button class="btn btn-sm btn-brand" data-bs-toggle="modal" data-bs-target="#addCustomerModal"><i class="bi bi-person-plus"></i> Add customer</button>
+                        </div>
+                        <div class="panel-body table-responsive">
+                            <table class="table app-table">
+                                <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Balance</th><th>Credit Limit</th><th class="text-end">Actions</th></tr></thead>
+                                <tbody id="customersTableBody"></tbody>
+                            </table>
+                            <div class="empty-state" id="customersEmptyState" style="display:none"><i class="bi bi-people"></i>No customers yet.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== SUPPLIERS ===== -->
+                <div class="app-view manager-only" id="view-suppliers">
+                    <div class="panel">
+                        <div class="panel-head">
+                            <h5><i class="bi bi-truck me-2 text-success"></i>Suppliers</h5>
+                            <button class="btn btn-sm btn-brand" data-bs-toggle="modal" data-bs-target="#addSupplierModal"><i class="bi bi-plus-lg"></i> Add supplier</button>
+                        </div>
+                        <div class="panel-body table-responsive">
+                            <table class="table app-table">
+                                <thead><tr><th>Name</th><th>Contact</th><th>Phone</th><th>Email</th><th>Total Purchases</th><th class="text-end">Actions</th></tr></thead>
+                                <tbody id="suppliersTableBody"></tbody>
+                            </table>
+                            <div class="empty-state" id="suppliersEmptyState" style="display:none"><i class="bi bi-truck"></i>No suppliers yet.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== EXPIRY ALERTS ===== -->
+                <div class="app-view manager-only" id="view-expiry">
+                    <div class="row g-3 mb-3">
+                        <div class="col-6 col-lg-3">
+                            <div class="kpi-card kpi-danger">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-width-0">
+                                        <div class="kpi-label">Expired Items</div>
+                                        <div class="kpi-value" id="kpiExpiredCount">0</div>
+                                    </div>
+                                    <div class="kpi-icon flex-shrink-0" style="background:var(--danger-soft);color:var(--danger)"><i class="bi bi-x-octagon"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-lg-3">
+                            <div class="kpi-card kpi-amber">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-width-0">
+                                        <div class="kpi-label">Expiring Soon (7d)</div>
+                                        <div class="kpi-value" id="kpiExpiringSoonCount">0</div>
+                                    </div>
+                                    <div class="kpi-icon flex-shrink-0" style="background:var(--amber-soft);color:#8a5f17"><i class="bi bi-clock-history"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-lg-3">
+                            <div class="kpi-card kpi-info">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-width-0">
+                                        <div class="kpi-label">Expiring (30d)</div>
+                                        <div class="kpi-value" id="kpiExpiring30Count">0</div>
+                                    </div>
+                                    <div class="kpi-icon flex-shrink-0" style="background:var(--info-soft);color:var(--info)"><i class="bi bi-calendar-week"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-lg-3">
+                            <div class="kpi-card">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-width-0">
+                                        <div class="kpi-label">Total Tracked</div>
+                                        <div class="kpi-value" id="kpiTrackedExpiryCount">0</div>
+                                    </div>
+                                    <div class="kpi-icon flex-shrink-0" style="background:var(--brand-soft);color:var(--brand-dark)"><i class="bi bi-boxes"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-lg-8">
+                            <div class="panel">
+                                <div class="panel-head">
+                                    <h5><i class="bi bi-calendar-x me-2 text-danger"></i>Expiry Alert Center</h5>
+                                    <div class="d-flex gap-2">
+                                        <select class="form-select form-select-sm" id="expiryFilter" style="width:auto;min-width:120px">
+                                            <option value="all">All Items</option>
+                                            <option value="expired">Expired</option>
+                                            <option value="7days">Next 7 Days</option>
+                                            <option value="30days">Next 30 Days</option>
+                                            <option value="safe">Safe (>30d)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="panel-body table-responsive">
+                                    <table class="table app-table">
+                                        <thead><tr><th>Product</th><th>Batch/Lot</th><th>Stock</th><th>Expiry Date</th><th>Days Left</th><th>Status</th><th>Actions</th></tr></thead>
+                                        <tbody id="expiryTableBody"></tbody>
+                                    </table>
+                                    <div class="empty-state" id="expiryEmptyState" style="display:none"><i class="bi bi-calendar-check"></i>No expiry-tracked items found.</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-4">
+                            <div class="panel mb-3">
+                                <div class="panel-head"><h5><i class="bi bi-calendar3 me-2 text-success"></i>Expiry Calendar</h5></div>
+                                <div class="panel-body">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <button class="btn btn-sm btn-outline-secondary" id="expiryCalPrev"><i class="bi bi-chevron-left"></i></button>
+                                        <span class="fw-semibold" id="expiryCalMonth">July 2026</span>
+                                        <button class="btn btn-sm btn-outline-secondary" id="expiryCalNext"><i class="bi bi-chevron-right"></i></button>
+                                    </div>
+                                    <div class="expiry-calendar-grid" id="expiryCalGrid"></div>
+                                    <div class="mt-3">
+                                        <div class="d-flex gap-3 justify-content-center">
+                                            <span class="small"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--danger);margin-right:4px"></span>Expired</span>
+                                            <span class="small"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--amber);margin-right:4px"></span>Expiring</span>
+                                            <span class="small"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--brand);margin-right:4px"></span>Safe</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="panel">
+                                <div class="panel-head"><h5><i class="bi bi-lightbulb me-2 text-warning"></i>Smart Rotation Tips</h5></div>
+                                <div class="panel-body" id="rotationTipsPanel">
+                                    <div class="empty-state"><i class="bi bi-lightbulb"></i>Tips will appear based on your inventory.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== MARKET RESEARCH VIEW ===== -->
+                <div class="app-view manager-only" id="view-market">
+                    <div class="panel mb-3" id="marketStatusPanel">
+                        <div class="panel-head">
+                            <h5><i class="bi bi-robot me-2 text-success"></i>AI Market Intelligence</h5>
+                            <div class="d-flex align-items-center gap-3 flex-wrap">
+                                <span id="marketStatusBadge" class="badge bg-secondary"><i class="bi bi-clock-history me-1"></i> Checking...</span>
+                                <button class="btn btn-sm btn-outline-brand" id="refreshMarketBtn"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+                            </div>
+                        </div>
+                        <div class="panel-body" id="marketStatusBody">
+                            <div class="d-flex align-items-center gap-3 flex-wrap">
+                                <span class="small text-muted"><i class="bi bi-calendar3 me-1"></i> Last research: <strong id="lastResearchDate">—</strong></span>
+                                <span class="small text-muted"><i class="bi bi-box-seam me-1"></i> Predictions: <strong id="predictionCount">0</strong></span>
+                                <span class="small text-muted"><i class="bi bi-tag me-1"></i> Season: <strong id="currentSeason">—</strong></span>
+                                <span class="small text-muted"><i class="bi bi-flag me-1"></i> Country: <strong>Bangladesh</strong></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-6 col-lg-3">
+                            <div class="kpi-card kpi-purple">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-width-0">
+                                        <div class="kpi-label">Trending Products</div>
+                                        <div class="kpi-value" id="kpiTrendingCount">—</div>
+                                    </div>
+                                    <div class="kpi-icon flex-shrink-0" style="background:linear-gradient(135deg,#9B59B6,#6C3483);color:#fff"><i class="bi bi-fire"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-lg-3">
+                            <div class="kpi-card kpi-teal">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-width-0">
+                                        <div class="kpi-label">Seasonal Matches</div>
+                                        <div class="kpi-value" id="kpiSeasonalMatches">—</div>
+                                    </div>
+                                    <div class="kpi-icon flex-shrink-0" style="background:linear-gradient(135deg,#1ABC9C,#16A085);color:#fff"><i class="bi bi-sun"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-lg-3">
+                            <div class="kpi-card kpi-info">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-width-0">
+                                        <div class="kpi-label">Avg. Margin Potential</div>
+                                        <div class="kpi-value" id="kpiAvgMargin">—</div>
+                                    </div>
+                                    <div class="kpi-icon flex-shrink-0" style="background:var(--info-soft);color:var(--info)"><i class="bi bi-percent"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-lg-3">
+                            <div class="kpi-card kpi-amber">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-width-0">
+                                        <div class="kpi-label">Demand Score</div>
+                                        <div class="kpi-value" id="kpiDemandScore">—</div>
+                                    </div>
+                                    <div class="kpi-icon flex-shrink-0" style="background:var(--amber-soft);color:#8a5f17"><i class="bi bi-graph-up-arrow"></i></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ai-insight-box mb-3" id="aiInsightBox">
+                        <div class="ai-label"><i class="bi bi-robot"></i> AI Market Insight</div>
+                        <div class="ai-text" id="marketAiInsight">Analyzing seasonal patterns, social media trends, and search volume data for Bangladesh...</div>
+                    </div>
+
+                    <div class="panel mb-3">
+                        <div class="panel-head">
+                            <h5><i class="bi bi-lightbulb me-2 text-warning"></i>AI-Powered Product Recommendations</h5>
+                            <span class="small text-muted" id="predictionSubtitle">Based on Bangladesh seasonal trends + your store data</span>
+                        </div>
+                        <div class="panel-body">
+                            <div class="row g-3" id="marketTrendsGrid">
+                                <div class="col-12 text-center py-4 text-muted">
+                                    <i class="bi bi-robot fs-2 d-block mb-2"></i>
+                                    Loading market predictions...
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-lg-6">
+                            <div class="panel h-100">
+                                <div class="panel-head">
+                                    <h5><i class="bi bi-calendar-event me-2 text-success"></i>Bangladesh Seasonal Trends</h5>
+                                </div>
+                                <div class="panel-body" id="seasonalTrendsPanel">
+                                    <div class="empty-state"><i class="bi bi-calendar-range"></i> Loading seasonal data...</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="panel h-100">
+                                <div class="panel-head">
+                                    <h5><i class="bi bi-cart-plus me-2 text-success"></i>Smart Reorder Suggestions</h5>
+                                    <span class="small text-muted">Based on sales velocity + predictions</span>
+                                </div>
+                                <div class="panel-body" id="reorderIntelligencePanel">
+                                    <div class="empty-state"><i class="bi bi-box-seam"></i> Analyzing your inventory...</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="panel mt-3">
+                        <div class="panel-head">
+                            <h5><i class="bi bi-chat-dots me-2 text-success"></i>AI Market Assistant</h5>
+                            <span class="small text-muted">Ask about trends, competitors, or pricing</span>
+                        </div>
+                        <div class="panel-body">
+                            <div class="d-flex align-items-center gap-3 mb-2">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="webSearchToggle" checked>
+                                    <label class="form-check-label" for="webSearchToggle">
+                                        🌐 Enable live web search
+                                    </label>
+                                </div>
+                                <span class="text-muted small">(uses Gemini 2.5 Flash with Google Search)</span>
+                            </div>
+
+                            <div id="chat-box" style="height:250px; overflow-y:auto; background:var(--paper); border-radius:8px; padding:0.75rem; margin-bottom:0.75rem; border:1px solid var(--line); display:flex; flex-direction:column; gap:0.5rem;">
+                                <div class="message ai">
+                                    <strong>AI Analysis:</strong> <span class="content">Hello! I'm your market research assistant. Ask me about Bangladesh trends, product demand, or pricing strategies.</span>
+                                </div>
+                            </div>
+
+                            <div class="input-group">
+                                <input type="text" id="user-input" class="form-control" placeholder="Ask about trends, competitors, or pricing..." />
+                                <button class="btn btn-brand" id="send-btn"><i class="bi bi-send"></i> Ask</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ===== ABOUT / CONTACT ===== -->
+                <div class="app-view" id="view-about">
+                    <div class="panel" style="max-width:680px;margin:0 auto;">
+                        <div class="panel-head">
+                            <h5><i class="bi bi-info-circle me-2 text-success"></i>About &amp; Contact</h5>
+                        </div>
+                        <div class="panel-body">
+                            <div class="text-center mb-4">
+                                <div style="position:relative; display:inline-block; width:200px; height:200px; margin-bottom:0.5rem;">
+                                    <div style="width:200px;height:200px;border-radius:50%;background:var(--brand-gradient);color:#fff;display:flex;align-items:center;justify-content:center;font-size:3.5rem;font-weight:700;box-shadow:0 8px 24px rgba(var(--brand-rgb),0.35);">
+                                        R
+                                    </div>
+                                    <img src="assets/developer.jpg" alt="Riaz" style="width:200px;height:200px;border-radius:50%;object-fit:cover;box-shadow:0 8px 24px rgba(var(--brand-rgb),0.35);position:absolute;top:0;left:0;" onerror="this.style.display='none'" />
+                                </div>
+                                <h5 class="fw-bold" style="margin-bottom:0.15rem;">Riaz</h5>
+                                <p class="text-muted small">Full-stack Developer</p>
+                            </div>
+
+                            <div class="row g-3">
+                                <div class="col-12 col-md-6">
+                                    <div class="contact-card" style="display:flex;align-items:center;gap:0.75rem;padding:0.75rem 1rem;border:1px solid var(--line);border-radius:var(--radius-sm);transition:background 0.15s,border-color 0.15s;cursor:pointer;" onmouseover="this.style.borderColor='var(--brand)'" onmouseout="this.style.borderColor='var(--line)'" onclick="window.open('https://www.facebook.com/riaz.programer','_blank')">
+                                        <div style="width:36px;height:36px;border-radius:50%;background:#1877f2;color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0;">
+                                            <i class="bi bi-facebook"></i>
+                                        </div>
+                                        <div>
+                                            <div class="small text-muted" style="font-size:0.65rem;">Facebook</div>
+                                            <div class="fw-semibold" style="font-size:0.85rem;">/riaz.programer</div>
+                                        </div>
+                                        <div class="ms-auto text-muted"><i class="bi bi-box-arrow-up-right"></i></div>
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <div class="contact-card" style="display:flex;align-items:center;gap:0.75rem;padding:0.75rem 1rem;border:1px solid var(--line);border-radius:var(--radius-sm);transition:background 0.15s,border-color 0.15s;cursor:pointer;" onmouseover="this.style.borderColor='var(--brand)'" onmouseout="this.style.borderColor='var(--line)'" onclick="window.location.href='mailto:amd175810@gmail.com'">
+                                        <div style="width:36px;height:36px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0;">
+                                            <i class="bi bi-envelope"></i>
+                                        </div>
+                                        <div>
+                                            <div class="small text-muted" style="font-size:0.65rem;">Email</div>
+                                            <div class="fw-semibold" style="font-size:0.85rem;">amd175810@gmail.com</div>
+                                        </div>
+                                        <div class="ms-auto text-muted"><i class="bi bi-box-arrow-up-right"></i></div>
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <div class="contact-card" style="display:flex;align-items:center;gap:0.75rem;padding:0.75rem 1rem;border:1px solid var(--line);border-radius:var(--radius-sm);transition:background 0.15s,border-color 0.15s;cursor:pointer;" onmouseover="this.style.borderColor='var(--brand)'" onmouseout="this.style.borderColor='var(--line)'" onclick="window.location.href='tel:01811666315'">
+                                        <div style="width:36px;height:36px;border-radius:50%;background:var(--amber);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0;">
+                                            <i class="bi bi-phone"></i>
+                                        </div>
+                                        <div>
+                                            <div class="small text-muted" style="font-size:0.65rem;">Phone (Primary)</div>
+                                            <div class="fw-semibold" style="font-size:0.85rem;">01811 666 315</div>
+                                        </div>
+                                        <div class="ms-auto text-muted"><i class="bi bi-box-arrow-up-right"></i></div>
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <div class="contact-card" style="display:flex;align-items:center;gap:0.75rem;padding:0.75rem 1rem;border:1px solid var(--line);border-radius:var(--radius-sm);transition:background 0.15s,border-color 0.15s;cursor:pointer;" onmouseover="this.style.borderColor='var(--brand)'" onmouseout="this.style.borderColor='var(--line)'" onclick="window.location.href='tel:01936244635'">
+                                        <div style="width:36px;height:36px;border-radius:50%;background:var(--info);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0;">
+                                            <i class="bi bi-phone"></i>
+                                        </div>
+                                        <div>
+                                            <div class="small text-muted" style="font-size:0.65rem;">Phone (Secondary)</div>
+                                            <div class="fw-semibold" style="font-size:0.85rem;">01936 244 635</div>
+                                        </div>
+                                        <div class="ms-auto text-muted"><i class="bi bi-box-arrow-up-right"></i></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <hr style="border-color:var(--line);margin:1.5rem 0;" />
+
+                            <div class="text-center">
+                                <p class="small text-muted" style="margin-bottom:0.25rem;">
+                                    <i class="bi bi-heart-fill" style="color:var(--danger);"></i>
+                                    Built with care — StockLedger v2.1
+                                </p>
+                                <p class="small text-muted" style="font-size:0.7rem;">
+                                    &copy; 2026 Riaz. All rights reserved.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div><!-- /content-pad -->
+        </div><!-- /main-area -->
+    </div><!-- /appShell -->
+
+    <!-- ===== MODALS ===== -->
+    <!-- Product Modal -->
+    <div class="modal fade" id="productModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="productForm">
+                    <div class="modal-header"><h5 class="modal-title" id="productModalTitle">Add product</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                    <div class="modal-body">
+                        <input type="hidden" id="productId" />
+                        <div class="mb-2"><label class="form-label small">Product name</label><input type="text" class="form-control" id="productName" required /></div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6"><label class="form-label small">SKU</label><input type="text" class="form-control" id="productSku" required /></div>
+                            <div class="col-6"><label class="form-label small">Category</label><input type="text" class="form-control" id="productCategory" list="categoryList" required /><datalist id="categoryList"></datalist></div>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6"><label class="form-label small">Sell price</label><input type="number" min="0" step="0.01" class="form-control" id="productPrice" required /></div>
+                            <div class="col-6 admin-only"><label class="form-label small">Cost price</label><input type="number" min="0" step="0.01" class="form-control" id="productCost" /></div>
+                        </div>
+                        <div class="mb-2 admin-only">
+                            <label class="form-label small">Supplier</label>
+                            <select class="form-select" id="productSupplier"><option value="">— None —</option></select>
+                        </div>
+                        <div class="mb-2 admin-only">
+                            <label class="form-label small">Low-stock threshold (optional)</label>
+                            <input type="number" min="0" class="form-control" id="productThreshold" placeholder="Uses system default" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small">Expiry date (optional)</label>
+                            <input type="date" class="form-control product-expiry-input" id="productExpiryDate" />
+                            <div class="form-text small">Set expiry for perishable/goods with shelf life</div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small">Batch / Lot number (optional)</label>
+                            <input type="text" class="form-control" id="productBatchNumber" placeholder="e.g. LOT-2026-A" />
+                        </div>
+                        <!-- Image upload -->
+                        <div class="mb-2">
+                            <label class="form-label small">Product image</label>
+                            <div class="d-flex align-items-start gap-2 flex-wrap">
+                                <div class="img-preview-wrap" id="productImagePreviewWrap" style="display:none;">
+                                    <div style="position:relative; display:inline-block; width:80px; height:80px; margin-bottom:0.5rem;">
+                                        <div style="width:80px;height:80px;border-radius:50%;background:var(--brand-gradient);color:#fff;display:flex;align-items:center;justify-content:center;font-size:2rem;font-weight:700;box-shadow:0 8px 24px rgba(var(--brand-rgb),0.35);">
+                                            R
+                                        </div>
+                                        <img src="/profile.jpg" alt="Riaz" style="width:80px;height:80px;border-radius:50%;object-fit:cover;box-shadow:0 8px 24px rgba(var(--brand-rgb),0.35);position:absolute;top:0;left:0;" onerror="this.style.display='none'" />
+                                    </div>
+                                    <button type="button" class="btn-remove-img" id="removeProductImageBtn" title="Remove image"><i class="bi bi-x"></i></button>
+                                </div>
+                                <div>
+                                    <input type="file" class="form-control form-control-sm" id="productImageFile" accept="image/*" style="max-width:220px;" />
+                                    <div class="form-text small">Upload an image (JPG, PNG, WebP) — max 2MB</div>
+                                </div>
+                            </div>
+                            <input type="hidden" id="productImageUrl" />
+                        </div>
+                        <div id="productFormError" class="text-danger small mt-2" style="display:none"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-danger me-auto admin-only" id="deleteProductBtn" style="display:none"><i class="bi bi-trash"></i> Delete</button>
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-brand" id="saveProductBtn">Save product</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Category Modal -->
+    <div class="modal fade" id="categoryModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title">Manage categories</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body">
+                    <div class="d-flex gap-2 mb-3 flex-wrap">
+                        <input type="text" class="form-control form-control-sm" id="newCategoryName" placeholder="New category name" style="flex:1;min-width:120px;" />
+                        <button class="btn btn-sm btn-brand" id="addCategoryBtn"><i class="bi bi-plus"></i> Add</button>
+                    </div>
+                    <div id="categoryListContainer" class="d-flex flex-wrap gap-1"></div>
+                    <div id="categoryError" class="text-danger small mt-2" style="display:none"></div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Import Modal -->
+    <div class="modal fade" id="importModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title">Import products (CSV)</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body">
+                    <p class="small text-muted">Upload a CSV with columns: name, sku, category, price, cost, lowStockThreshold</p>
+                    <div class="file-drop-zone" id="csvDropZone">
+                        <i class="bi bi-cloud-upload"></i>
+                        <span>Drop CSV file here or click to browse</span>
+                        <input type="file" id="csvFileInput" accept=".csv" style="display:none" />
+                    </div>
+                    <div id="importProgress" class="mt-2" style="display:none">
+                        <div class="progress"><div class="progress-bar" id="importProgressBar" style="width:0%">0%</div></div>
+                    </div>
+                    <div id="importResult" class="mt-2 small"></div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- STOCK LOG MODAL -->
+    <div class="modal fade" id="stockLogModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="stockLogForm">
+                    <div class="modal-header"><h5 class="modal-title">Log stock movement</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                    <div class="modal-body">
+                        <div class="mb-2"><label class="form-label small">Product</label><select class="form-select" id="stockLogProduct" required></select></div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6"><label class="form-label small">Movement type</label>
+                                <select class="form-select" id="stockLogType">
+                                    <option value="in">Stock in (received)</option>
+                                    <option value="out">Stock out (manual removal)</option>
+                                    <option value="damage">Damage / loss</option>
+                                </select>
+                            </div>
+                            <div class="col-6"><label class="form-label small">Quantity</label><input type="number" min="1" class="form-control" id="stockLogQty" required /></div>
+                        </div>
+
+                        <!-- Supplier — shown for "in" type -->
+                        <div class="mb-2" id="stockLogSupplierRow">
+                            <label class="form-label small">Supplier</label>
+                            <select class="form-select" id="stockLogSupplier"><option value="">— None —</option></select>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label small">Expiry date (optional)</label>
+                                <input type="date" class="form-control" id="stockLogExpiryDate" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small">Batch / Lot (optional)</label>
+                                <input type="text" class="form-control" id="stockLogBatchNumber" placeholder="e.g. LOT-001" />
+                            </div>
+                        </div>
+
+                        <!-- Pricing Strategy -->
+                        <div class="mb-2">
+                            <label class="form-label small">Pricing strategy</label>
+                            <div class="pricing-strategy-group" id="pricingStrategyGroup">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="pricingStrategy" id="strategyPerUnit" value="per-unit" checked />
+                                    <label class="form-check-label" for="strategyPerUnit">Per Unit</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="pricingStrategy" id="strategyBulk" value="bulk" />
+                                    <label class="form-check-label" for="strategyBulk">Bulk / Full Stock</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row g-2 mb-2" id="perUnitPriceRow">
+                            <div class="col-6">
+                                <label class="form-label small">Unit price <span id="stockLogPriceLabel">(cost price)</span></label>
+                                <input type="number" required min="0" step="0.01" class="form-control stock-log-price-input" id="stockLogPrice" placeholder="0.00" />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small">New stock after</label>
+                                <input type="text" class="form-control form-control-sm" id="stockLogNewStockPreview" readonly placeholder="—" />
+                            </div>
+                        </div>
+
+                        <div class="pricing-bulk-input mb-2" id="bulkPricingRow" style="display:none;">
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <label class="form-label small">Total bulk value</label>
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text" id="bulkCurrencySymbol">$</span>
+                                        <input type="number" min="0" step="0.01" class="form-control" id="stockLogBulkTotal" placeholder="e.g. 500.00" />
+                                    </div>
+                                    <div class="form-text">Enter the total cost for the whole batch.</div>
+                                </div>
+                                <div class="col-6 d-flex flex-column justify-content-end">
+                                    <label class="form-label small">Calculated unit price</label>
+                                    <div class="calculated-unit-price" id="calculatedUnitPrice">—</div>
+                                    <div class="form-text small">Total / Quantity</div>
+                                    <input type="hidden" id="stockLogBulkUnitPrice" value="0" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row g-2 mb-2" id="stockLogSalePriceRow" style="display:none;">
+                            <div class="col-6">
+                                <label class="form-label small">Sale price (optional)</label>
+                                <input type="number" min="0" step="0.01" class="form-control" id="stockLogSalePrice" placeholder="Leave blank to keep current" />
+                            </div>
+                            <div class="col-6"></div>
+                        </div>
+
+                        <div class="mb-2"><label class="form-label small">Note (optional)</label><textarea class="form-control" id="stockLogNote" rows="2"></textarea></div>
+                        <div id="stockLogError" class="text-danger small" style="display:none"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-brand" id="stockLogSubmitBtn">Save movement</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add User Modal -->
+    <div class="modal fade" id="addUserModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="addUserForm">
+                    <div class="modal-header"><h5 class="modal-title">Add team member</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                    <div class="modal-body">
+                        <div class="mb-2"><label class="form-label small">Full name</label><input type="text" class="form-control" id="newUserName" required /></div>
+                        <div class="mb-2"><label class="form-label small">Email</label><input type="email" class="form-control" id="newUserEmail" required /></div>
+                        <div class="mb-2"><label class="form-label small">Temporary password</label><input type="text" class="form-control" id="newUserPassword" minlength="6" required /><div class="form-text">At least 6 characters. Share this securely.</div></div>
+                        <div class="mb-2"><label class="form-label small">Role</label><select class="form-select" id="newUserRole"><option value="staff">Staff</option><option value="manager">Manager</option><option value="admin">Admin</option></select></div>
+                        <div id="addUserError" class="text-danger small" style="display:none"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-brand" id="addUserSubmitBtn">Create account</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit User Modal -->
+    <div class="modal fade" id="editUserModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="editUserForm">
+                    <div class="modal-header"><h5 class="modal-title">Edit team member</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                    <div class="modal-body">
+                        <input type="hidden" id="editUserId" />
+                        <p class="small text-muted mb-2" id="editUserLabel"></p>
+                        <div class="mb-2"><label class="form-label small">Role</label><select class="form-select" id="editUserRole"><option value="staff">Staff</option><option value="manager">Manager</option><option value="admin">Admin</option></select></div>
+                        <div id="editUserError" class="text-danger small" style="display:none"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-danger me-auto" id="removeUserBtn"><i class="bi bi-person-dash"></i> Remove access</button>
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-brand">Save changes</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Receipt Modal -->
+    <div class="modal fade" id="receiptModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title">Receipt</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body" id="receiptBody"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-danger admin-only" id="voidSaleBtn"><i class="bi bi-x-circle"></i> Void sale</button>
+                    <button type="button" class="btn btn-outline-secondary" id="printReceiptBtn"><i class="bi bi-printer me-1"></i> Print</button>
+                    <button type="button" class="btn btn-outline-secondary" id="returnSaleBtn"><i class="bi bi-arrow-return-left me-1"></i> Return / Refund</button>
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Note Modal -->
+    <div class="modal fade" id="addNoteModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="addNoteForm">
+                    <div class="modal-header"><h5 class="modal-title">Add note</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                    <div class="modal-body">
+                        <div class="mb-2"><label class="form-label small">Title</label><input type="text" class="form-control" id="noteTitle" required placeholder="Brief title…" /></div>
+                        <div class="mb-2"><label class="form-label small">Content</label><textarea class="form-control" id="noteContent" rows="4" required placeholder="Write your note here…"></textarea></div>
+                        <div id="addNoteError" class="text-danger small" style="display:none"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-brand" id="addNoteSubmitBtn">Save note</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirm Modal -->
+    <div class="modal fade" id="confirmModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title" id="confirmModalTitle">Are you sure?</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body" id="confirmModalBody">This action cannot be undone.</div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger" id="confirmModalActionBtn">Confirm</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Confirm Modal -->
+    <div class="modal fade" id="deleteConfirmModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title text-danger"><i class="bi bi-exclamation-triangle-fill me-1"></i> Delete All Data</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body">
+                    <p class="text-danger fw-bold">This will permanently delete ALL data:</p>
+                    <ul class="small">
+                        <li>All products</li>
+                        <li>All sales records</li>
+                        <li>All stock movements</li>
+                        <li>All notes</li>
+                        <li>All user accounts (except yours)</li>
+                        <li>All activity logs</li>
+                        <li>All system settings</li>
+                        <li>All customer records and transactions</li>
+                        <li><strong>All supplier records and purchase history</strong></li>
+                    </ul>
+                    <p class="text-muted small">Enter your password to confirm this irreversible action.</p>
+                    <div class="mb-2">
+                        <label class="form-label small">Your password</label>
+                        <input type="password" class="form-control" id="deleteConfirmPassword" placeholder="Enter your account password" />
+                    </div>
+                    <div id="deleteConfirmError" class="text-danger small" style="display:none"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger" id="deleteConfirmActionBtn"><i class="bi bi-trash3 me-1"></i> Permanently Delete Everything</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Customer Modals -->
+    <div class="modal fade" id="addCustomerModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="customerForm">
+                    <div class="modal-header"><h5 class="modal-title" id="customerModalTitle">Add customer</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                    <div class="modal-body">
+                        <input type="hidden" id="customerId" />
+                        <div class="mb-2"><label class="form-label small">Full name *</label><input type="text" class="form-control" id="customerName" required /></div>
+                        <div class="mb-2"><label class="form-label small">Phone *</label><input type="text" class="form-control" id="customerPhone" required /></div>
+                        <div class="mb-2"><label class="form-label small">Email</label><input type="email" class="form-control" id="customerEmail" /></div>
+                        <div class="mb-2"><label class="form-label small">Address</label><textarea class="form-control" id="customerAddress" rows="2"></textarea></div>
+                        <div class="mb-2"><label class="form-label small">Credit limit</label><input type="number" min="0" step="0.01" class="form-control" id="customerCreditLimit" value="0" /></div>
+                        <div id="customerFormError" class="text-danger small mt-2" style="display:none"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-danger me-auto" id="deleteCustomerBtn" style="display:none"><i class="bi bi-trash"></i> Delete</button>
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-brand" id="saveCustomerBtn">Save customer</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Customer Detail Modal -->
+    <div class="modal fade" id="customerDetailModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title" id="customerDetailTitle">Customer details</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body">
+                    <div id="customerDetailInfo" class="mb-3"></div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="mb-0">Transaction history</h6>
+                        <button class="btn btn-sm btn-brand" id="payCreditBtn"><i class="bi bi-cash"></i> Record payment</button>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table app-table">
+                            <thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Balance after</th><th>Note</th></tr></thead>
+                            <tbody id="customerTransactionsBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="empty-state" id="customerTransactionsEmpty" style="display:none"><i class="bi bi-receipt"></i>No transactions yet.</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Payment Modal -->
+    <div class="modal fade" id="paymentModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="paymentForm">
+                    <div class="modal-header"><h5 class="modal-title">Record payment</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                    <div class="modal-body">
+                        <input type="hidden" id="paymentCustomerId" />
+                        <p class="small text-muted">Record a payment from the customer to reduce their balance.</p>
+                        <div class="mb-2"><label class="form-label small">Amount *</label><input type="number" min="0.01" step="0.01" class="form-control" id="paymentAmount" required /></div>
+                        <div class="mb-2"><label class="form-label small">Note (optional)</label><textarea class="form-control" id="paymentNote" rows="2" placeholder="e.g. Cash payment, bank transfer…"></textarea></div>
+                        <div id="paymentError" class="text-danger small" style="display:none"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-brand" id="paymentSubmitBtn">Record payment</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== NEW: Supplier Modals ===== -->
+    <div class="modal fade" id="addSupplierModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="supplierForm">
+                    <div class="modal-header"><h5 class="modal-title" id="supplierModalTitle">Add supplier</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                    <div class="modal-body">
+                        <input type="hidden" id="supplierId" />
+                        <div class="mb-2"><label class="form-label small">Supplier name *</label><input type="text" class="form-control" id="supplierName" required /></div>
+                        <div class="mb-2"><label class="form-label small">Contact person</label><input type="text" class="form-control" id="supplierContact" placeholder="e.g. John Doe" /></div>
+                        <div class="mb-2"><label class="form-label small">Phone *</label><input type="text" class="form-control" id="supplierPhone" required /></div>
+                        <div class="mb-2"><label class="form-label small">Email</label><input type="email" class="form-control" id="supplierEmail" /></div>
+                        <div class="mb-2"><label class="form-label small">Address</label><textarea class="form-control" id="supplierAddress" rows="2"></textarea></div>
+                        <div class="mb-2"><label class="form-label small">Notes</label><textarea class="form-control" id="supplierNotes" rows="2" placeholder="Payment terms, lead times, etc."></textarea></div>
+                        <div id="supplierFormError" class="text-danger small mt-2" style="display:none"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-danger me-auto" id="deleteSupplierBtn" style="display:none"><i class="bi bi-trash"></i> Delete</button>
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-brand" id="saveSupplierBtn">Save supplier</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Supplier Detail Modal -->
+    <div class="modal fade" id="supplierDetailModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title" id="supplierDetailTitle">Supplier details</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body">
+                    <div id="supplierDetailInfo" class="mb-3"></div>
+                    <div class="supplier-stats" id="supplierStats"></div>
+                    <h6 class="mb-2 mt-3">Purchase history</h6>
+                    <div class="table-responsive">
+                        <table class="table app-table">
+                            <thead><tr><th>Date</th><th>Product</th><th class="num">Qty</th><th class="num">Unit Price</th><th class="num">Total</th><th>Note</th></tr></thead>
+                            <tbody id="supplierPurchasesBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="empty-state" id="supplierPurchasesEmpty" style="display:none"><i class="bi bi-truck"></i>No purchases from this supplier yet.</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chart Tooltip -->
+    <div class="chart-tooltip" id="chartTooltip">
+        <div class="tt-date"></div>
+        <div class="tt-value"></div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js">
+    </script>
+
+    <!-- ===== MODULAR JAVASCRIPT FILES ===== -->
+    <script defer src="config.js"></script>
+    <script defer src="auth.js"></script>
+    <script defer src="utils-ui.js"></script>
+    <script defer src="firestore-listeners.js"></script>
+    <script defer src="dashboard.js"></script>
+    <script defer src="pos.js"></script>
+    <script defer src="market.js"></script>
+    <script defer src="barcode.js"></script>
+    <script defer src="app.js"></script>
+
+    <!-- ===== ADDITIONAL ADS REFRESH LOGIC ===== -->
+    <script>
+        // Utility to re-push ads after DOM updates (SPA)
+        function refreshAds() {
+            if (typeof adsbygoogle !== 'undefined') {
+                try {
+                    (adsbygoogle = window.adsbygoogle || []).push({});
+                } catch (e) {
+                    // ignore
+                }
+            }
+        }
+
+        // Override switchView to refresh ads after view change
+        document.addEventListener('DOMContentLoaded', function() {
+            if (typeof switchView === 'function') {
+                const original = switchView;
+                window.switchView = function(view) {
+                    original(view);
+                    setTimeout(refreshAds, 300);
+                };
+            } else {
+                // fallback if switchView not yet defined
+                window.switchView = function(view) {
+                    document.querySelectorAll('.app-view').forEach(v => v.classList.remove('active'));
+                    const target = document.getElementById('view-' + view);
+                    if (target) target.classList.add('active');
+                    const titles = {
+                        dashboard: 'Dashboard',
+                        pos: 'Checkout / POS',
+                        products: 'Products',
+                        stocklogs: 'Stock In / Out',
+                        sales: 'Sales Ledger',
+                        customers: 'Customers',
+                        suppliers: 'Suppliers',
+                        expiry: 'Expiry Alerts',
+                        market: 'Market Research',
+                        reports: 'Reports',
+                        notes: 'Notes',
+                        users: 'User Management',
+                        settings: 'System Settings',
+                        activity: 'Activity Log',
+                        about: 'About / Contact'
+                    };
+                    document.getElementById('pageTitle').textContent = titles[view] || view;
+                    if (typeof applyRoleVisibility === 'function') applyRoleVisibility(state?.currentUser?.role);
+                    setTimeout(refreshAds, 300);
+                };
+            }
+        });
+
+        // Also refresh after any dynamic content loads (like product grid, sales table)
+        // We call refreshAds at the end of each render function (already added in the JS files)
+        // This ensures ads appear in lists.
+    </script>
+
+    <!-- ===== IN-FEED ADS IN LISTS (JS patches) ===== -->
+    <script>
+        // Extend renderPOSGrid to inject in-feed ads
+        document.addEventListener('DOMContentLoaded', function() {
+            // Wait for pos.js to load, then patch renderPOSGrid
+            const checkPos = setInterval(() => {
+                if (typeof renderPOSGrid === 'function') {
+                    clearInterval(checkPos);
+                    const original = renderPOSGrid;
+                    window.renderPOSGrid = function() {
+                        original();
+                        // Now inject in-feed ads into the grid
+                        const grid = document.getElementById('posProductGrid');
+                        if (!grid) return;
+                        const items = grid.querySelectorAll('.col-6.col-lg-4');
+                        if (items.length < 4) return;
+                        // Insert ad after every 4th item
+                        for (let i = 3; i < items.length; i += 4) {
+                            const adDiv = document.createElement('div');
+                            adDiv.className = 'col-12';
+                            adDiv.innerHTML = `
+                                <ins class="adsbygoogle"
+                                     style="display:block"
+                                     data-ad-client="ca-pub-3774020708077159"
+                                     data-ad-slot="2224846924"
+                                     data-ad-format="fluid"
+                                     data-full-width-responsive="true"></ins>
+                            `;
+                            items[i].parentNode.insertBefore(adDiv, items[i].nextSibling);
+                        }
+                        refreshAds();
+                    };
+                }
+            }, 100);
+        });
+
+        // Patch renderSales to inject in-feed ads in the table
+        document.addEventListener('DOMContentLoaded', function() {
+            const checkSales = setInterval(() => {
+                if (typeof renderSales === 'function') {
+                    clearInterval(checkSales);
+                    const original = renderSales;
+                    window.renderSales = function() {
+                        original();
+                        const tbody = document.getElementById('salesTableBody');
+                        if (!tbody) return;
+                        const rows = tbody.querySelectorAll('tr');
+                        if (rows.length < 5) return;
+                        // Insert ad row after every 5th row
+                        for (let i = 4; i < rows.length; i += 5) {
+                            const adRow = document.createElement('tr');
+                            adRow.innerHTML = `
+                                <td colspan="8">
+                                    <ins class="adsbygoogle"
+                                         style="display:block"
+                                         data-ad-client="ca-pub-3774020708077159"
+                                         data-ad-slot="2224846924"
+                                         data-ad-format="fluid"
+                                         data-full-width-responsive="true"></ins>
+                                </td>
+                            `;
+                            rows[i].parentNode.insertBefore(adRow, rows[i].nextSibling);
+                        }
+                        refreshAds();
+                    };
+                }
+            }, 100);
+        });
+
+        // Patch renderNotes to inject in-feed ads in the notes grid
+        document.addEventListener('DOMContentLoaded', function() {
+            const checkNotes = setInterval(() => {
+                if (typeof renderNotes === 'function') {
+                    clearInterval(checkNotes);
+                    const original = renderNotes;
+                    window.renderNotes = function() {
+                        original();
+                        const container = document.getElementById('notesList');
+                        if (!container) return;
+                        const cards = container.querySelectorAll('.col-md-6.col-lg-4');
+                        if (cards.length < 4) return;
+                        for (let i = 3; i < cards.length; i += 4) {
+                            const adDiv = document.createElement('div');
+                            adDiv.className = 'col-12';
+                            adDiv.innerHTML = `
+                                <ins class="adsbygoogle"
+                                     style="display:block"
+                                     data-ad-client="ca-pub-3774020708077159"
+                                     data-ad-slot="2224846924"
+                                     data-ad-format="fluid"
+                                     data-full-width-responsive="true"></ins>
+                            `;
+                            cards[i].parentNode.insertBefore(adDiv, cards[i].nextSibling);
+                        }
+                        refreshAds();
+                    };
+                }
+            }, 100);
+        });
+    </script>
+
+</body>
+</html>
