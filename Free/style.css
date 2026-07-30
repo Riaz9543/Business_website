@@ -2097,3 +2097,13 @@ table.app-table td.num {
   opacity: 0.7;
   margin-bottom: 0.1rem;
 }
+/* ===== KPI Card Text/Icon Layout Fix ===== */
+.kpi-card .d-flex.justify-content-between.align-items-start .min-width-0 {
+    max-width: calc(100% - 52px);
+    overflow: hidden;
+}
+.kpi-card .kpi-value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
