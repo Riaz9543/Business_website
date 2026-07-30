@@ -242,43 +242,240 @@ function openReceipt(saleId) {
     const body = document.getElementById("receiptBody");
     if (!body) return;
     body.innerHTML = `
-                        <div class="text-center fw-bold mb-1">${escapeHtml(state.settings.shopName || 'My Shop')}</div>
-                        <div class="d-flex justify-content-between small text-muted mb-2">
-                          <span>Receipt #${s.id.slice(0,6).toUpperCase()}</span>
-                          <span>${fmtDate(s.timestamp)}</span>
-                        </div>
-                        <div class="small mb-1">Cashier: <strong>${escapeHtml(s.cashierName || "—")}</strong></div>
-                        ${s.customer ? `<div class="small mb-2">Customer: <strong>${escapeHtml(s.customer)}</strong></div>` : ""}
-                        <table class="table table-sm mb-2">
-                          <thead><tr><th>Item</th><th class="text-end">Qty</th><th class="text-end">Price</th><th class="text-end">Line total</th></tr></thead>
-                          <tbody>${(s.items || []).map(i => `<tr><td>${escapeHtml(i.name)}</td><td class="text-end">${i.qty}</td><td class="text-end mono">${fmtMoney(i.price)}</td><td class="text-end mono">${fmtMoney(i.price * i.qty)}</td></tr>`).join("")}</tbody>
-                        </table>
-                        <div class="d-flex justify-content-between small"><span>Subtotal</span><span class="mono">${fmtMoney(s.subtotal)}</span></div>
-                        <div class="d-flex justify-content-between small"><span>Discount</span><span class="mono">${fmtMoney(s.discount)}</span></div>
-                        <div class="d-flex justify-content-between fw-bold"><span>Total</span><span class="mono">${fmtMoney(s.total)}</span></div>
-                        <div class="d-flex justify-content-between small text-muted"><span>Tendered</span><span class="mono">${fmtMoney(s.amountTendered)}</span></div>
-                        <div class="d-flex justify-content-between small text-muted"><span>Change</span><span class="mono">${fmtMoney(s.change)}</span></div>
-                        <div class="d-flex justify-content-between small text-muted"><span>Payment</span><span class="payment-badge">${escapeHtml(s.paymentMethod || "Cash")}</span></div>
-                        ${hasRole("admin") ? `<div class="d-flex justify-content-between small text-muted mt-2 pt-2 border-top"><span>Profit</span><span class="mono">${fmtMoney(s.profit)}</span></div>` : ""}
-                        <div class="text-center small text-muted mt-3">Thank you for your purchase!</div>
-                      `;
+        <div class="text-center fw-bold mb-1">${escapeHtml(state.settings.shopName || 'My Shop')}</div>
+        <div class="d-flex justify-content-between small text-muted mb-2">
+            <span>Receipt #${s.id.slice(0,6).toUpperCase()}</span>
+            <span>${fmtDate(s.timestamp)}</span>
+        </div>
+        <div class="small mb-1">Cashier: <strong>${escapeHtml(s.cashierName || "—")}</strong></div>
+        ${s.customer ? `<div class="small mb-2">Customer: <strong>${escapeHtml(s.customer)}</strong></div>` : ""}
+        <table class="table table-sm mb-2">
+            <thead><tr><th>Item</th><th class="text-end">Qty</th><th class="text-end">Price</th><th class="text-end">Line total</th></tr></thead>
+            <tbody>${(s.items || []).map(i => `<tr><td>${escapeHtml(i.name)}</td><td class="text-end">${i.qty}</td><td class="text-end mono">${fmtMoney(i.price)}</td><td class="text-end mono">${fmtMoney(i.price * i.qty)}</td></tr>`).join("")}</tbody>
+        </table>
+        <div class="d-flex justify-content-between small"><span>Subtotal</span><span class="mono">${fmtMoney(s.subtotal)}</span></div>
+        <div class="d-flex justify-content-between small"><span>Discount</span><span class="mono">${fmtMoney(s.discount)}</span></div>
+        <div class="d-flex justify-content-between fw-bold"><span>Total</span><span class="mono">${fmtMoney(s.total)}</span></div>
+        <div class="d-flex justify-content-between small text-muted"><span>Tendered</span><span class="mono">${fmtMoney(s.amountTendered)}</span></div>
+        <div class="d-flex justify-content-between small text-muted"><span>Change</span><span class="mono">${fmtMoney(s.change)}</span></div>
+        <div class="d-flex justify-content-between small text-muted"><span>Payment</span><span class="payment-badge">${escapeHtml(s.paymentMethod || "Cash")}</span></div>
+        ${hasRole("admin") ? `<div class="d-flex justify-content-between small text-muted mt-2 pt-2 border-top"><span>Profit</span><span class="mono">${fmtMoney(s.profit)}</span></div>` : ""}
+        <div class="text-center small text-muted mt-3">Thank you for your purchase!</div>
+    `;
+
     const printBtn = document.getElementById("printReceiptBtn");
     if (printBtn) printBtn.onclick = () => window.print();
+
     const voidBtn = document.getElementById("voidSaleBtn");
-    if (voidBtn) {
-        voidBtn.style.display = s.voided ? "none" : (hasRole("admin") ? "inline-block" : "none");
-        voidBtn.onclick = () => { /* void logic from original */ };
-    }
     const returnBtn = document.getElementById("returnSaleBtn");
-    if (returnBtn) {
-        returnBtn.style.display = s.voided ? "none" : "inline-block";
-        returnBtn.onclick = () => { /* refund logic from original */ };
+
+    // ─── VOID LOGIC ──────────────────────────────────────────────
+    if (voidBtn) {
+        const isVoidable = !s.voided && hasRole("admin");
+        voidBtn.style.display = isVoidable ? "inline-block" : "none";
+        voidBtn.onclick = async () => {
+            if (s.voided) {
+                showToast("This sale is already voided.", "warning");
+                return;
+            }
+            const confirmed = await new Promise((resolve) => {
+                openConfirm(
+                    "Void Sale?",
+                    `Are you sure you want to void sale #${s.id.slice(0,6).toUpperCase()}? This will reverse stock and cannot be undone.`,
+                    () => resolve(true)
+                );
+            });
+            if (!confirmed) return;
+
+            try {
+                await db.runTransaction(async (transaction) => {
+                    // ---- READ PHASE: gather all data first ----
+                    const saleRef = db.collection("sales").doc(s.id);
+                    const saleSnap = await transaction.get(saleRef);
+                    if (!saleSnap.exists) throw new Error("Sale not found.");
+                    const saleData = saleSnap.data();
+                    if (saleData.voided) throw new Error("Sale already voided.");
+
+                    // Read each product document
+                    const productRefs = (s.items || []).map(item => db.collection("products").doc(item.productId));
+                    const productSnaps = await Promise.all(productRefs.map(ref => transaction.get(ref)));
+
+                    // Read customer if exists
+                    let customerSnap = null;
+                    if (s.customerId) {
+                        const customerRef = db.collection("customers").doc(s.customerId);
+                        customerSnap = await transaction.get(customerRef);
+                    }
+
+                    // ---- WRITE PHASE: now perform all updates ----
+                    // 1. Update each product stock and create stock logs
+                    const productUpdates = [];
+                    (s.items || []).forEach((item, idx) => {
+                        const productSnap = productSnaps[idx];
+                        if (productSnap.exists) {
+                            const currentStock = productSnap.data().stock || 0;
+                            const newStock = currentStock + item.qty;
+                            // Update product
+                            transaction.update(productRefs[idx], { stock: newStock });
+                            // Create stock log
+                            const logRef = db.collection("stockLogs").doc();
+                            transaction.set(logRef, {
+                                productId: item.productId,
+                                productName: item.name,
+                                type: "void",
+                                qty: item.qty,
+                                price: item.cost || 0,
+                                previousStock: currentStock,
+                                newStock: newStock,
+                                note: `Voided sale #${s.id.slice(0,6).toUpperCase()}`,
+                                userId: state.currentUser.uid,
+                                userName: state.currentUser.name,
+                                timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                            });
+                        }
+                    });
+
+                    // 2. Adjust customer balance if applicable
+                    if (s.customerId && customerSnap && customerSnap.exists) {
+                        const currentBalance = customerSnap.data().currentBalance || 0;
+                        const newBalance = currentBalance - s.total;
+                        const customerRef = db.collection("customers").doc(s.customerId);
+                        transaction.update(customerRef, { currentBalance: newBalance });
+                        const transRef = db.collection("customerTransactions").doc();
+                        transaction.set(transRef, {
+                            customerId: s.customerId,
+                            type: "void",
+                            amount: -s.total,
+                            balanceAfter: newBalance,
+                            note: `Voided sale #${s.id.slice(0,6).toUpperCase()}`,
+                            saleId: s.id,
+                            timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                            userId: state.currentUser.uid,
+                            userName: state.currentUser.name,
+                        });
+                    }
+
+                    // 3. Mark sale as voided
+                    transaction.update(saleRef, {
+                        voided: true,
+                        voidedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        voidedBy: state.currentUser.uid,
+                        voidedByName: state.currentUser.name,
+                    });
+                });
+
+                await logActivity("Voided sale", `#${s.id.slice(0,6).toUpperCase()}`);
+                showToast(`Sale #${s.id.slice(0,6).toUpperCase()} voided successfully.`, "success");
+                bootstrap.Modal.getInstance(document.getElementById("receiptModal")).hide();
+            } catch (err) {
+                showToast("Void failed: " + err.message, "error");
+            }
+        };
     }
+
+    // ─── REFUND LOGIC ─────────────────────────────────────────────
+    if (returnBtn) {
+        const isRefundable = !s.voided && !s.refunded && (hasRole("admin") || hasRole("manager"));
+        returnBtn.style.display = isRefundable ? "inline-block" : "none";
+        returnBtn.onclick = async () => {
+            if (s.voided) {
+                showToast("This sale is voided and cannot be refunded.", "warning");
+                return;
+            }
+            if (s.refunded) {
+                showToast("This sale is already refunded.", "warning");
+                return;
+            }
+            const confirmed = await new Promise((resolve) => {
+                openConfirm(
+                    "Refund Sale?",
+                    `Refund sale #${s.id.slice(0,6).toUpperCase()}? This will reverse stock and customer balance.`,
+                    () => resolve(true)
+                );
+            });
+            if (!confirmed) return;
+
+            try {
+                await db.runTransaction(async (transaction) => {
+                    // ---- READ PHASE ----
+                    const saleRef = db.collection("sales").doc(s.id);
+                    const saleSnap = await transaction.get(saleRef);
+                    if (!saleSnap.exists) throw new Error("Sale not found.");
+                    const saleData = saleSnap.data();
+                    if (saleData.voided || saleData.refunded) throw new Error("Sale cannot be refunded.");
+
+                    const productRefs = (s.items || []).map(item => db.collection("products").doc(item.productId));
+                    const productSnaps = await Promise.all(productRefs.map(ref => transaction.get(ref)));
+
+                    let customerSnap = null;
+                    if (s.customerId) {
+                        const customerRef = db.collection("customers").doc(s.customerId);
+                        customerSnap = await transaction.get(customerRef);
+                    }
+
+                    // ---- WRITE PHASE ----
+                    (s.items || []).forEach((item, idx) => {
+                        const productSnap = productSnaps[idx];
+                        if (productSnap.exists) {
+                            const currentStock = productSnap.data().stock || 0;
+                            const newStock = currentStock + item.qty;
+                            transaction.update(productRefs[idx], { stock: newStock });
+                            const logRef = db.collection("stockLogs").doc();
+                            transaction.set(logRef, {
+                                productId: item.productId,
+                                productName: item.name,
+                                type: "refund",
+                                qty: item.qty,
+                                price: item.cost || 0,
+                                previousStock: currentStock,
+                                newStock: newStock,
+                                note: `Refunded sale #${s.id.slice(0,6).toUpperCase()}`,
+                                userId: state.currentUser.uid,
+                                userName: state.currentUser.name,
+                                timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                            });
+                        }
+                    });
+
+                    if (s.customerId && customerSnap && customerSnap.exists) {
+                        const currentBalance = customerSnap.data().currentBalance || 0;
+                        const newBalance = currentBalance - s.total;
+                        const customerRef = db.collection("customers").doc(s.customerId);
+                        transaction.update(customerRef, { currentBalance: newBalance });
+                        const transRef = db.collection("customerTransactions").doc();
+                        transaction.set(transRef, {
+                            customerId: s.customerId,
+                            type: "refund",
+                            amount: -s.total,
+                            balanceAfter: newBalance,
+                            note: `Refunded sale #${s.id.slice(0,6).toUpperCase()}`,
+                            saleId: s.id,
+                            timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+                            userId: state.currentUser.uid,
+                            userName: state.currentUser.name,
+                        });
+                    }
+
+                    transaction.update(saleRef, {
+                        refunded: true,
+                        refundedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        refundedBy: state.currentUser.uid,
+                        refundedByName: state.currentUser.name,
+                    });
+                });
+
+                await logActivity("Refunded sale", `#${s.id.slice(0,6).toUpperCase()}`);
+                showToast(`Sale #${s.id.slice(0,6).toUpperCase()} refunded successfully.`, "success");
+                bootstrap.Modal.getInstance(document.getElementById("receiptModal")).hide();
+            } catch (err) {
+                showToast("Refund failed: " + err.message, "error");
+            }
+        };
+    }
+
     applyRoleVisibility(state.currentUser?.role);
     bootstrap.Modal.getOrCreateInstance(document.getElementById("receiptModal")).show();
-}
-
-// ----- REPORTS -----
+}// ----- REPORTS -----
 function getReportPeriod() {
     let from = state.financialDateRange.from;
     let to = state.financialDateRange.to;
