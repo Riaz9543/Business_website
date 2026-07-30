@@ -66,7 +66,7 @@
 
     <!-- ===== APP SHELL ===== -->
     <div id="appShell">
-        <!-- SIDEBAR with display ad at bottom -->
+        <!-- SIDEBAR -->
         <aside class="sidebar" id="sidebar">
             <div class="brand-row">
                 <div class="glyph"><i class="bi bi-boxes"></i></div>
@@ -135,6 +135,21 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- ===== NEW: Reorder Queue Dropdown ===== -->
+                    <div class="dropdown">
+                        <button class="bell-btn" id="reorderQueueBadge" data-bs-toggle="dropdown" aria-expanded="false" style="display:none;">
+                            <i class="bi bi-cart-plus"></i>
+                            <span class="badge-count">0</span>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end p-0" style="width:280px;max-width:90vw;">
+                            <div class="p-2 border-bottom fw-semibold small">Reorder Queue</div>
+                            <div id="reorderQueueList" style="max-height:280px;overflow-y:auto">
+                                <div class="p-3 text-muted small text-center">No items in reorder queue.</div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="dropdown">
                         <div class="user-chip" data-bs-toggle="dropdown" aria-expanded="false">
                             <div class="avatar" id="userAvatar">?</div>
@@ -153,7 +168,7 @@
                 </div>
             </div>
 
-            <!-- Display ad right below topbar (square) -->
+            <!-- Display ad right below topbar -->
             <div class="content-pad" style="padding-top:0; margin-bottom:0.5rem;">
                 <ins class="adsbygoogle"
                      style="display:block"
@@ -316,7 +331,6 @@
                             </div>
                             <div class="panel-body">
                                 <div class="row g-2" id="posProductGrid"></div>
-                                <!-- In-feed ad will be injected by JavaScript inside the grid -->
                             </div>
                         </div>
                         <div class="panel">
@@ -470,7 +484,6 @@
                                 <tbody id="salesTableBody"></tbody>
                             </table>
                             <div class="empty-state" id="salesEmptyState" style="display:none"><i class="bi bi-receipt"></i>No sales recorded yet.</div>
-                            <!-- In-feed ads will be injected by JavaScript inside the table -->
                         </div>
                     </div>
                 </div>
@@ -656,7 +669,6 @@
                             <button class="btn btn-sm btn-brand" data-bs-toggle="modal" data-bs-target="#addNoteModal"><i class="bi bi-plus-lg"></i> Add note</button>
                         </div>
                         <div class="panel-body"><div id="notesList" class="row g-3"><div class="col-12 empty-state"><i class="bi bi-sticky"></i>No notes yet. Add one to share with the team.</div></div></div>
-                        <!-- In-feed ads will be injected by JavaScript inside the notes grid -->
                     </div>
                 </div>
 
@@ -901,8 +913,9 @@
                         </div>
                     </div>
 
+                    <!-- KPI row (enhanced with Accuracy Score) -->
                     <div class="row g-3 mb-3">
-                        <div class="col-6 col-lg-3">
+                        <div class="col-12 col-lg-3">
                             <div class="kpi-card kpi-purple">
                                 <div class="d-flex justify-content-between align-items-start gap-2">
                                     <div class="min-width-0">
@@ -913,7 +926,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col-6 col-lg-3">
+                        <div class="col-12 col-lg-3">
                             <div class="kpi-card kpi-teal">
                                 <div class="d-flex justify-content-between align-items-start gap-2">
                                     <div class="min-width-0">
@@ -924,7 +937,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col-6 col-lg-3">
+                        <div class="col-12 col-lg-3">
                             <div class="kpi-card kpi-info">
                                 <div class="d-flex justify-content-between align-items-start gap-2">
                                     <div class="min-width-0">
@@ -935,7 +948,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col-6 col-lg-3">
+                        <div class="col-12 col-lg-3">
                             <div class="kpi-card kpi-amber">
                                 <div class="d-flex justify-content-between align-items-start gap-2">
                                     <div class="min-width-0">
@@ -946,6 +959,18 @@
                                 </div>
                             </div>
                         </div>
+                        <!-- NEW: Accuracy Score -->
+                        <div class="col-12 col-lg-3">
+                            <div class="kpi-card">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div class="min-width-0">
+                                        <div class="kpi-label">Prediction Accuracy</div>
+                                        <div class="kpi-value" id="kpiAccuracyScore">—</div>
+                                    </div>
+                                    <div class="kpi-icon flex-shrink-0" style="background:var(--brand-soft);color:var(--brand-dark)"><i class="bi bi-check2-circle"></i></div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="ai-insight-box mb-3" id="aiInsightBox">
@@ -953,10 +978,16 @@
                         <div class="ai-text" id="marketAiInsight">Analyzing seasonal patterns, social media trends, and search volume data for Bangladesh...</div>
                     </div>
 
+
+
+                    <!-- Predictions Panel with "Show All" toggle -->
                     <div class="panel mb-3">
                         <div class="panel-head">
                             <h5><i class="bi bi-lightbulb me-2 text-warning"></i>AI-Powered Product Recommendations</h5>
-                            <span class="small text-muted" id="predictionSubtitle">Based on Bangladesh seasonal trends + your store data</span>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="small text-muted" id="predictionSubtitle">Based on Bangladesh seasonal trends + your store data</span>
+                                <button class="btn btn-sm btn-outline-secondary" id="toggleShowAllPredictions" style="display:none;">Show all</button>
+                            </div>
                         </div>
                         <div class="panel-body">
                             <div class="row g-3" id="marketTrendsGrid">
@@ -1583,166 +1614,9 @@
     <script defer src="firestore-listeners.js"></script>
     <script defer src="dashboard.js"></script>
     <script defer src="pos.js"></script>
-    <script defer src="market.js"></script>
+    <script defer  src="market.js"></script>
     <script defer src="barcode.js"></script>
     <script defer src="app.js"></script>
-
-    <!-- ===== ADDITIONAL ADS REFRESH LOGIC ===== -->
-    <script>
-        // Utility to re-push ads after DOM updates (SPA)
-        function refreshAds() {
-            if (typeof adsbygoogle !== 'undefined') {
-                try {
-                    (adsbygoogle = window.adsbygoogle || []).push({});
-                } catch (e) {
-                    // ignore
-                }
-            }
-        }
-
-        // Override switchView to refresh ads after view change
-        document.addEventListener('DOMContentLoaded', function() {
-            if (typeof switchView === 'function') {
-                const original = switchView;
-                window.switchView = function(view) {
-                    original(view);
-                    setTimeout(refreshAds, 300);
-                };
-            } else {
-                // fallback if switchView not yet defined
-                window.switchView = function(view) {
-                    document.querySelectorAll('.app-view').forEach(v => v.classList.remove('active'));
-                    const target = document.getElementById('view-' + view);
-                    if (target) target.classList.add('active');
-                    const titles = {
-                        dashboard: 'Dashboard',
-                        pos: 'Checkout / POS',
-                        products: 'Products',
-                        stocklogs: 'Stock In / Out',
-                        sales: 'Sales Ledger',
-                        customers: 'Customers',
-                        suppliers: 'Suppliers',
-                        expiry: 'Expiry Alerts',
-                        market: 'Market Research',
-                        reports: 'Reports',
-                        notes: 'Notes',
-                        users: 'User Management',
-                        settings: 'System Settings',
-                        activity: 'Activity Log',
-                        about: 'About / Contact'
-                    };
-                    document.getElementById('pageTitle').textContent = titles[view] || view;
-                    if (typeof applyRoleVisibility === 'function') applyRoleVisibility(state?.currentUser?.role);
-                    setTimeout(refreshAds, 300);
-                };
-            }
-        });
-
-        // Also refresh after any dynamic content loads (like product grid, sales table)
-        // We call refreshAds at the end of each render function (already added in the JS files)
-        // This ensures ads appear in lists.
-    </script>
-
-    <!-- ===== IN-FEED ADS IN LISTS (JS patches) ===== -->
-    <script>
-        // Extend renderPOSGrid to inject in-feed ads
-        document.addEventListener('DOMContentLoaded', function() {
-            // Wait for pos.js to load, then patch renderPOSGrid
-            const checkPos = setInterval(() => {
-                if (typeof renderPOSGrid === 'function') {
-                    clearInterval(checkPos);
-                    const original = renderPOSGrid;
-                    window.renderPOSGrid = function() {
-                        original();
-                        // Now inject in-feed ads into the grid
-                        const grid = document.getElementById('posProductGrid');
-                        if (!grid) return;
-                        const items = grid.querySelectorAll('.col-6.col-lg-4');
-                        if (items.length < 4) return;
-                        // Insert ad after every 4th item
-                        for (let i = 3; i < items.length; i += 4) {
-                            const adDiv = document.createElement('div');
-                            adDiv.className = 'col-12';
-                            adDiv.innerHTML = `
-                                <ins class="adsbygoogle"
-                                     style="display:block"
-                                     data-ad-client="ca-pub-3774020708077159"
-                                     data-ad-slot="2224846924"
-                                     data-ad-format="fluid"
-                                     data-full-width-responsive="true"></ins>
-                            `;
-                            items[i].parentNode.insertBefore(adDiv, items[i].nextSibling);
-                        }
-                        refreshAds();
-                    };
-                }
-            }, 100);
-        });
-
-        // Patch renderSales to inject in-feed ads in the table
-        document.addEventListener('DOMContentLoaded', function() {
-            const checkSales = setInterval(() => {
-                if (typeof renderSales === 'function') {
-                    clearInterval(checkSales);
-                    const original = renderSales;
-                    window.renderSales = function() {
-                        original();
-                        const tbody = document.getElementById('salesTableBody');
-                        if (!tbody) return;
-                        const rows = tbody.querySelectorAll('tr');
-                        if (rows.length < 5) return;
-                        // Insert ad row after every 5th row
-                        for (let i = 4; i < rows.length; i += 5) {
-                            const adRow = document.createElement('tr');
-                            adRow.innerHTML = `
-                                <td colspan="8">
-                                    <ins class="adsbygoogle"
-                                         style="display:block"
-                                         data-ad-client="ca-pub-3774020708077159"
-                                         data-ad-slot="2224846924"
-                                         data-ad-format="fluid"
-                                         data-full-width-responsive="true"></ins>
-                                </td>
-                            `;
-                            rows[i].parentNode.insertBefore(adRow, rows[i].nextSibling);
-                        }
-                        refreshAds();
-                    };
-                }
-            }, 100);
-        });
-
-        // Patch renderNotes to inject in-feed ads in the notes grid
-        document.addEventListener('DOMContentLoaded', function() {
-            const checkNotes = setInterval(() => {
-                if (typeof renderNotes === 'function') {
-                    clearInterval(checkNotes);
-                    const original = renderNotes;
-                    window.renderNotes = function() {
-                        original();
-                        const container = document.getElementById('notesList');
-                        if (!container) return;
-                        const cards = container.querySelectorAll('.col-md-6.col-lg-4');
-                        if (cards.length < 4) return;
-                        for (let i = 3; i < cards.length; i += 4) {
-                            const adDiv = document.createElement('div');
-                            adDiv.className = 'col-12';
-                            adDiv.innerHTML = `
-                                <ins class="adsbygoogle"
-                                     style="display:block"
-                                     data-ad-client="ca-pub-3774020708077159"
-                                     data-ad-slot="2224846924"
-                                     data-ad-format="fluid"
-                                     data-full-width-responsive="true"></ins>
-                            `;
-                            cards[i].parentNode.insertBefore(adDiv, cards[i].nextSibling);
-                        }
-                        refreshAds();
-                    };
-                }
-            }, 100);
-        });
-    </script>
 
 </body>
 </html>
