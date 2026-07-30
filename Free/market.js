@@ -1,11 +1,15 @@
 // ============================================================
-// MARKET RESEARCH — two‑step pipeline (raw fetch + Firebase AI)
+// MARKET RESEARCH — enhanced with Events, Accuracy, and Reorder Queue
 // ============================================================
 
 let marketPredictions = [];
 let lastResearchDate = null;
 let isResearching = false;
 let chatSession = null;
+let upcomingEvents = [];
+let reorderQueue = [];
+let showAllPredictions = false;
+let marketInitialized = false;          // <-- NEW: prevent duplicate init
 
 // ─── Seasons in Bangladesh ──────────────────────────────────
 const BANGLADESH_SEASONS = {
@@ -85,7 +89,7 @@ async function getAIModel() {
     const app = initializeApp(firebaseConfig, 'aiApp');
     const ai = getAI(app);
     const model = getGenerativeModel(ai, {
-        model: "gemini-3-flash-preview",   // analysis only – no search
+        model: "gemini-3-flash-preview",   // <-- fallback to stable model
         systemInstruction: `You are an expert market research analyst for a retail store in Bangladesh.
         You have full access to the store's internal data (products, sales, stock, etc.) and also receive the latest raw market trends.
         Use all that information to answer questions, generate predictions, and provide actionable recommendations.
@@ -109,7 +113,7 @@ function getGeminiApiKey() {
 }
 
 async function callGeminiWithGrounding(prompt, apiKey) {
-    const model = 'gemini-2.5-flash';
+    const model = 'gemini-2.5-flash'; // stable, supports grounding
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
     const requestBody = {
         contents: [{ parts: [{ text: prompt }] }],
@@ -123,26 +127,7 @@ async function callGeminiWithGrounding(prompt, apiKey) {
     });
 
     const data = await response.json();
-    if (!response.ok) {
-        if (data.error?.message?.includes('no longer available') || data.error?.code === 404) {
-            console.warn('gemini-2.5-flash not available, falling back to gemini-1.5-flash');
-            const fallbackUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
-            const fallbackResponse = await fetch(fallbackUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(requestBody)
-            });
-            const fallbackData = await fallbackResponse.json();
-            if (!fallbackResponse.ok) throw new Error(fallbackData.error?.message || 'Fallback API error');
-            const fallbackCandidate = fallbackData.candidates?.[0];
-            if (!fallbackCandidate) throw new Error('No candidate returned from fallback');
-            return {
-                text: fallbackCandidate.content?.parts?.[0]?.text || 'No text returned.',
-                grounding: fallbackCandidate.groundingMetadata || null
-            };
-        }
-        throw new Error(data.error?.message || 'Gemini API error');
-    }
+    if (!response.ok) throw new Error(data.error?.message || 'Gemini API error');
     const candidate = data.candidates?.[0];
     if (!candidate) throw new Error('No candidate returned');
     const text = candidate.content?.parts?.[0]?.text || 'No text returned.';
@@ -150,25 +135,49 @@ async function callGeminiWithGrounding(prompt, apiKey) {
     return { text, grounding };
 }
 
-// ─── Fetch raw market data (web search) and store in Firestore ──
-async function fetchAndStoreRawMarketData(apiKey, forceRefresh = false) {
-    const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+// ─── Dedicated Event Fetcher ─────────────────────────────
+async function fetchStructuredEvents(apiKey) {
+    const today = new Date().toLocaleDateString('en-US', { timeZone: 'Asia/Dhaka' });
+    const prompt = `
+You are a Bangladeshi event intelligence agent. Today is ${today}.
+**CRITICAL TASK:** List ALL major upcoming festivals, national holidays, shopping seasons, and significant events in Bangladesh for the next 60 days.
+For each event, provide:
+- name (exact name)
+- date (YYYY-MM-DD format)
+- impact (High, Medium, or Low)
+- description (brief retail impact, 1 sentence)
 
-    // Check if we already have raw data for today
-    if (!forceRefresh) {
-        const existing = await db.collection('marketRawData')
-            .where('date', '==', today)
-            .limit(1)
-            .get();
-        if (!existing.empty) {
-            const doc = existing.docs[0];
-            return doc.data().rawText;
+**RULES:**
+1. Return ONLY a valid JSON array. No markdown, no extra text.
+2. Do NOT wrap the JSON in code blocks.
+3. If no events exist, return an empty array [].
+
+Example format:
+[
+  {"name": "Eid al-Fitr", "date": "2026-04-10", "impact": "High", "description": "Major shopping festival for clothing, gifts, and food."},
+  {"name": "Pohela Boishakh", "date": "2026-04-14", "impact": "Medium", "description": "Bangla New Year, traditional clothing and food sales spike."}
+]
+`;
+    const result = await callGeminiWithGrounding(prompt, apiKey);
+    let text = result.text;
+    text = text.replace(/```json/g, '').replace(/```/g, '').trim();
+    try {
+        const events = JSON.parse(text);
+        return Array.isArray(events) ? events : [];
+    } catch (e) {
+        console.warn('Failed to parse events JSON, attempting to extract array manually:', e);
+        const match = text.match(/\[\s*\{.*\}\s*\]/s);
+        if (match) {
+            try { return JSON.parse(match[0]); } catch (_) { return []; }
         }
+        return [];
     }
+}
 
+// ─── Dedicated General Trends Fetcher ────────────────────
+async function fetchGeneralTrends(apiKey) {
     const season = getCurrentSeason();
     const seasonLabel = getSeasonLabel(season);
-
     const prompt = `
 You are a market intelligence agent. Today's date (Bangladesh): ${new Date().toLocaleDateString('en-US', { timeZone: 'Asia/Dhaka' })}.
 Current season: ${seasonLabel} (${season}).
@@ -176,25 +185,47 @@ Current season: ${seasonLabel} (${season}).
 **Your task:**
 Fetch the latest, real‑time market trends for Bangladesh. Include:
 - What products are currently trending on social media (Facebook, TikTok) in Bangladesh.
-- Upcoming festivals, holidays, or events in the next 30 days that influence consumer behaviour.
 - Any local news or economic factors affecting retail.
 - Any popular product categories that are gaining traction.
 
-Provide only the raw, unfiltered information – a comprehensive list of trends, events, and insights.
+Provide only the raw, unfiltered information – a comprehensive list of trends, news, and insights.
 Do NOT format as JSON; just give a clear, detailed text summary.
 `;
-
     const result = await callGeminiWithGrounding(prompt, apiKey);
-    const rawText = result.text;
+    return result.text;
+}
 
-    // Store in Firestore
+// ─── fetchAndStoreRawMarketData ──────────────────────────
+async function fetchAndStoreRawMarketData(apiKey, forceRefresh = false) {
+    const today = new Date().toISOString().split('T')[0];
+
+    if (!forceRefresh) {
+        const existing = await db.collection('marketRawData')
+            .where('date', '==', today)
+            .limit(1)
+            .get();
+        if (!existing.empty) {
+            const doc = existing.docs[0];
+            const data = doc.data();
+            upcomingEvents = data.events || [];
+            return { rawTrends: data.rawTrends, events: data.events };
+        }
+    }
+
+    const [events, rawTrends] = await Promise.all([
+        fetchStructuredEvents(apiKey),
+        fetchGeneralTrends(apiKey)
+    ]);
+
+    upcomingEvents = events;
+
     await db.collection('marketRawData').add({
         date: today,
-        rawText: rawText,
+        rawTrends: rawTrends,
+        events: events,
         timestamp: firebase.firestore.FieldValue.serverTimestamp(),
     });
 
-    // Cleanup old raw data (older than 7 days)
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - 7);
     const oldData = await db.collection('marketRawData')
@@ -204,14 +235,14 @@ Do NOT format as JSON; just give a clear, detailed text summary.
     oldData.docs.forEach(doc => batch.delete(doc.ref));
     if (oldData.size > 0) await batch.commit();
 
-    return rawText;
+    return { rawTrends, events };
 }
 
-// ─── Run market research with the two‑step pipeline ──────
+// ─── runMarketResearch ────────────────────────────────────
 async function runMarketResearch(forceRefresh = false) {
     if (isResearching) return;
     isResearching = true;
-    updateMarketStatus('🔍 Fetching latest market trends...', 'info');
+    updateMarketStatus('🔍 Fetching latest market trends & events...', 'info');
 
     try {
         const apiKey = getGeminiApiKey();
@@ -219,32 +250,32 @@ async function runMarketResearch(forceRefresh = false) {
             throw new Error('Gemini API key missing. Please set it in System Settings.');
         }
 
-        // ─── Step 1: Get raw market data (cached daily) ───
-        let rawTrends;
+        let rawData;
         try {
-            rawTrends = await fetchAndStoreRawMarketData(apiKey, forceRefresh);
+            rawData = await fetchAndStoreRawMarketData(apiKey, forceRefresh);
         } catch (err) {
             console.warn('Raw data fetch failed:', err);
-            // If we have old raw data, try to use it anyway
             const today = new Date().toISOString().split('T')[0];
             const existing = await db.collection('marketRawData')
                 .where('date', '==', today)
                 .limit(1)
                 .get();
             if (!existing.empty) {
-                rawTrends = existing.docs[0].data().rawText;
+                const data = existing.docs[0].data();
+                rawData = { rawTrends: data.rawTrends, events: data.events || [] };
+                upcomingEvents = rawData.events;
                 updateMarketStatus('⚠️ Using cached raw data (fetch failed)', 'warning');
             } else {
                 throw new Error('No raw data available and fetch failed: ' + err.message);
             }
         }
 
-        // ─── Step 2: Use Firebase AI model to analyse raw data + internal data ───
         updateMarketStatus('🧠 Analysing trends with internal data...', 'info');
 
         const storeData = buildStoreDataSummary();
         const season = getCurrentSeason();
         const seasonLabel = getSeasonLabel(season);
+        const eventsJson = JSON.stringify(rawData.events || []);
 
         const analysisPrompt = `
 You are a Market Intelligence AI for a retail store in Bangladesh.
@@ -258,34 +289,39 @@ Current Season: ${seasonLabel} (${season}).
 - Total Sales Count: ${storeData.totalSales}
 - Total Revenue: $${storeData.totalRevenue.toFixed(2)}
 
+**Structured Upcoming Events (extracted from web):**
+${eventsJson}
+
 **Latest Raw Market Trends (from web search):**
-${rawTrends}
+${rawData.rawTrends}
 
 **Your Task:**
-Based on the above raw trends AND your internal store data, generate:
-1. A brief market insight summary (1-2 sentences) about the current retail landscape in Bangladesh.
+Based on the raw trends, the structured events list, and your internal store data, generate:
+1. A brief market insight summary (1-2 sentences).
 2. A list of 3-5 top trending topics in Bangladesh right now.
-3. 5-8 specific product recommendations for the store.
+3. 6-12 specific product recommendations for the store. (No upper limit, but aim for quality over quantity).
    Each recommendation must include:
    - name: specific product name
    - category: e.g., Fashion, Electronics, Food, Home, Health, Sports
    - reason: why this product is trending now
-   - event: the event/trend driving demand
+   - event: The specific event from the list above that drives this demand (exact match to the event name).
    - estimatedDemand: "High"/"Medium"/"Low"
    - suggestedMargin: number between 20-60 (profit margin %)
    - suggestedPrice: estimated retail price in USD
 
+**IMPORTANT:** Ensure the "event" field matches exactly one of the event names from the "Structured Upcoming Events" list above. If a product is not tied to an event, use "General".
+
 Return ONLY valid JSON in this exact structure:
 {
-  "insight": "Brief market insight summary...",
-  "trendingTopics": ["Topic 1", "Topic 2", "Topic 3"],
+  "insight": "...",
+  "trendingTopics": ["..."],
   "season": "${season}",
   "predictions": [
     {
       "name": "Product Name",
       "category": "Category",
-      "reason": "Why this trend is happening now",
-      "event": "The event/trend driving demand",
+      "reason": "...",
+      "event": "Event Name from list",
       "estimatedDemand": "High/Medium/Low",
       "suggestedMargin": 45,
       "suggestedPrice": 25.99
@@ -294,24 +330,28 @@ Return ONLY valid JSON in this exact structure:
 }
 `;
 
-        // Use the Firebase AI model (Gemini 3 Flash Preview)
         const model = await getAIModel();
         const result = await model.generateContent(analysisPrompt);
         const response = await result.response;
         let text = response.text();
 
-        // Clean JSON
         text = text.replace(/```json/g, '').replace(/```/g, '').trim();
         const parsed = JSON.parse(text);
 
-        // Save predictions to settings
+        const predictionsWithIds = (parsed.predictions || []).map(p => ({
+            ...p,
+            predictionId: `${p.name.replace(/\s+/g, '_')}_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+            generatedAt: new Date().toISOString(),
+        }));
+
         const settingsRef = db.collection('settings').doc('shop');
         const payload = {
-            marketPredictions: parsed.predictions || [],
+            marketPredictions: predictionsWithIds,
             marketPredictionsDate: firebase.firestore.FieldValue.serverTimestamp(),
             marketInsight: parsed.insight || 'Market analysis complete.',
             marketTrendingTopics: parsed.trendingTopics || [],
             marketSeason: parsed.season || season,
+            upcomingEvents: rawData.events || [],
         };
 
         await settingsRef.set(payload, { merge: true });
@@ -319,9 +359,17 @@ Return ONLY valid JSON in this exact structure:
         marketPredictions = payload.marketPredictions;
         lastResearchDate = new Date();
         window._lastMarketInsight = payload.marketInsight;
+        upcomingEvents = payload.upcomingEvents;
+        state.upcomingEvents = upcomingEvents;
+
+        // Save last research date to localStorage for daily auto-run
+        localStorage.setItem('lastAutoResearchDate', lastResearchDate.toISOString());
+
         renderMarketDashboard();
         updateMarketStatus(`✅ Research complete (${fmtDate(lastResearchDate)})`, 'success');
         showToast(`Market research updated — ${payload.marketPredictions.length} new predictions.`, 'success');
+
+        calculatePredictionAccuracy();
 
     } catch (err) {
         console.error('runMarketResearch error:', err);
@@ -341,6 +389,8 @@ Return ONLY valid JSON in this exact structure:
                     marketPredictions = data.marketPredictions;
                     lastResearchDate = data.marketPredictionsDate?.toDate?.() || new Date();
                     window._lastMarketInsight = data.marketInsight || '';
+                    upcomingEvents = data.upcomingEvents || [];
+                    state.upcomingEvents = upcomingEvents;
                     renderMarketDashboard();
                     updateMarketStatus(`📦 Using cached data (${fmtDate(lastResearchDate)})`, 'warning');
                 }
@@ -351,81 +401,135 @@ Return ONLY valid JSON in this exact structure:
     }
 }
 
-// ─── Check and run daily research ──────────────────────────
-async function checkAndRunDailyResearch(force = false) {
-    if (isResearching) return;
+// ─── Prediction Accuracy Calculator ──────────────────────
+async function calculatePredictionAccuracy() {
     try {
         const settingsSnap = await db.collection('settings').doc('shop').get();
-        if (settingsSnap.exists) {
-            const data = settingsSnap.data();
-            const today = new Date().toISOString().split('T')[0];
-            const storedDate = data.marketPredictionsDate?.toDate?.() || new Date(0);
-            const storedDateStr = storedDate.toISOString().split('T')[0];
+        if (!settingsSnap.exists) return;
+        const data = settingsSnap.data();
+        const predictions = data.marketPredictions || [];
+        if (predictions.length === 0) return;
 
-            if (storedDateStr === today && !force) {
-                marketPredictions = data.marketPredictions || [];
-                lastResearchDate = storedDate;
-                window._lastMarketInsight = data.marketInsight || '';
-                renderMarketDashboard();
-                updateMarketStatus(`✅ Research loaded (${fmtDate(lastResearchDate)})`, 'success');
-                return;
-            }
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+        const salesSnap = await db.collection('sales')
+            .where('timestamp', '>=', thirtyDaysAgo)
+            .get();
+        const sales = salesSnap.docs.map(d => d.data());
+        const productSales = {};
+        sales.forEach(s => {
+            (s.items || []).forEach(item => {
+                if (!productSales[item.name]) productSales[item.name] = 0;
+                productSales[item.name] += item.qty;
+            });
+        });
+
+        let totalAccuracy = 0;
+        let count = 0;
+        predictions.forEach(p => {
+            const actualSold = productSales[p.name] || 0;
+            const predictedDemand = p.estimatedDemand || 'Medium';
+            let predictedScore = 0;
+            if (predictedDemand === 'High') predictedScore = 3;
+            else if (predictedDemand === 'Medium') predictedScore = 2;
+            else predictedScore = 1;
+
+            let actualScore = 0;
+            if (actualSold > 20) actualScore = 3;
+            else if (actualSold > 5) actualScore = 2;
+            else if (actualSold > 0) actualScore = 1;
+            else actualScore = 0;
+
+            const diff = Math.abs(predictedScore - actualScore);
+            const accuracy = Math.max(0, 1 - (diff / 3));
+            totalAccuracy += accuracy;
+            count++;
+        });
+
+        const overallAccuracy = count > 0 ? (totalAccuracy / count) * 100 : 0;
+        const accuracyEl = document.getElementById('kpiAccuracyScore');
+        if (accuracyEl) {
+            accuracyEl.textContent = overallAccuracy.toFixed(0) + '%';
         }
-        await runMarketResearch(force);
+        return overallAccuracy;
     } catch (err) {
-        console.error('checkAndRunDailyResearch error:', err);
-        updateMarketStatus('⚠️ Research failed: ' + err.message, 'danger');
+        console.warn('Accuracy calculation failed:', err);
+        return null;
     }
 }
 
-// ─── Chat function (unchanged – uses toggle) ────────────
-let useWebSearch = true;
-
-async function sendChatMessage(userMessage) {
+// ─── Reorder Queue Functions ─────────────────────────────
+function loadReorderQueue() {
     try {
-        const apiKey = getGeminiApiKey();
-        if (!apiKey) {
-            return { text: '⚠️ No Gemini API key found. Please set it in System Settings.', grounding: null };
-        }
-
-        const toggle = document.getElementById('webSearchToggle');
-        if (toggle) useWebSearch = toggle.checked;
-
-        const storeData = buildStoreDataSummary();
-        const context = `
-**Current Store Data (Bangladesh, ${storeData.seasonLabel})**:
-- Total products: ${storeData.productCount}
-- Total sales: ${storeData.totalSales} | Revenue: $${storeData.totalRevenue.toFixed(2)}
-- Total stock value: $${storeData.totalStockValue.toFixed(2)}
-- Top selling items: ${storeData.topProducts.map(p => `${p.name} (${p.qty} sold)`).join(', ')}
-- Low stock items: ${storeData.lowStockItems.length ? storeData.lowStockItems.map(p => `${p.name} (${p.stock} left)`).join(', ') : 'None'}
-
-User question: ${userMessage}
-`;
-
-        if (useWebSearch) {
-            // Use REST API with Google Search
-            return await callGeminiWithGrounding(context, apiKey);
-        } else {
-            // Use Firebase AI model (no search)
-            const model = await getAIModel();
-            const result = await model.generateContent(context);
-            const response = await result.response;
-            const text = response.text();
-            return { text, grounding: null };
-        }
-    } catch (err) {
-        console.error('Chat error:', err);
-        return { text: `Error: ${err.message}`, grounding: null };
-    }
+        const stored = localStorage.getItem('reorderQueue');
+        reorderQueue = stored ? JSON.parse(stored) : [];
+    } catch { reorderQueue = []; }
+    updateReorderQueueBadge();
 }
 
-// ─── RENDER FUNCTIONS (unchanged) ────────────────────────
+function saveReorderQueue() {
+    localStorage.setItem('reorderQueue', JSON.stringify(reorderQueue));
+    updateReorderQueueBadge();
+}
+
+function toggleReorderQueueItem(prediction) {
+    const index = reorderQueue.findIndex(p => p.predictionId === prediction.predictionId);
+    if (index > -1) {
+        reorderQueue.splice(index, 1);
+        showToast(`Removed "${prediction.name}" from reorder list.`, 'info');
+    } else {
+        reorderQueue.push(prediction);
+        showToast(`Added "${prediction.name}" to reorder list.`, 'success');
+    }
+    saveReorderQueue();
+    renderMarketDashboard();
+}
+
+function updateReorderQueueBadge() {
+    const badge = document.getElementById('reorderQueueBadge');
+    if (!badge) return;
+    badge.style.display = reorderQueue.length > 0 ? 'flex' : 'none';
+    badge.textContent = reorderQueue.length;
+    renderReorderQueueDropdown();
+}
+
+function renderReorderQueueDropdown() {
+    const list = document.getElementById('reorderQueueList');
+    if (!list) return;
+    if (!reorderQueue.length) {
+        list.innerHTML = `<div class="p-3 text-muted small text-center">No items in reorder queue.</div>`;
+        return;
+    }
+    list.innerHTML = reorderQueue.map(p => `
+        <div class="reorder-queue-item" style="display:flex; justify-content:space-between; padding:0.4rem 0.6rem; border-bottom:1px solid var(--line-2); align-items:center;">
+            <span style="font-size:0.85rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:140px;">${escapeHtml(p.name)}</span>
+            <div style="display:flex; gap:0.3rem; align-items:center;">
+                <span class="badge bg-secondary" style="font-size:0.6rem;">${p.estimatedDemand}</span>
+                <button class="btn btn-sm btn-outline-danger remove-reorder-item" data-id="${p.predictionId}" style="padding:0.1rem 0.3rem; font-size:0.7rem;"><i class="bi bi-x"></i></button>
+            </div>
+        </div>
+    `).join('');
+
+    list.querySelectorAll('.remove-reorder-item').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const id = btn.dataset.id;
+            const item = reorderQueue.find(p => p.predictionId === id);
+            if (item) {
+                toggleReorderQueueItem(item);
+                renderReorderQueueDropdown();
+            }
+        });
+    });
+}
+
+// ─── RENDER FUNCTIONS ──────────────────────────────────────
 function renderMarketDashboard() {
     const predictions = marketPredictions || [];
+    const displayPredictions = showAllPredictions ? predictions : predictions.slice(0, 6);
+
     document.getElementById('kpiTrendingCount').textContent = predictions.length;
     document.getElementById('kpiSeasonalMatches').textContent = predictions.filter(p => {
-        const season = getCurrentSeason();
         const seasonalCategories = ['Fashion', 'Food', 'Home', 'Sports'];
         return seasonalCategories.includes(p.category);
     }).length;
@@ -437,6 +541,12 @@ function renderMarketDashboard() {
         return sum + 1;
     }, 0) / (predictions.length || 1);
     document.getElementById('kpiDemandScore').textContent = predictions.length ? demandScore.toFixed(1) + '/3' : '—';
+
+    const toggleBtn = document.getElementById('toggleShowAllPredictions');
+    if (toggleBtn) {
+        toggleBtn.textContent = showAllPredictions ? 'Show less' : 'Show all';
+        toggleBtn.style.display = predictions.length > 6 ? 'inline-flex' : 'none';
+    }
 
     const insightEl = document.getElementById('marketAiInsight');
     if (insightEl) {
@@ -451,9 +561,10 @@ function renderMarketDashboard() {
             No predictions yet. Click "Refresh" to run market research.
         </div>`;
     } else {
-        grid.innerHTML = predictions.map((p, idx) => {
+        grid.innerHTML = displayPredictions.map((p, idx) => {
             const demandClass = p.estimatedDemand === 'High' ? 'high' : p.estimatedDemand === 'Medium' ? 'medium' : 'steady';
             const marginColor = p.suggestedMargin >= 40 ? 'text-success' : p.suggestedMargin >= 25 ? 'text-warning' : 'text-danger';
+            const inQueue = reorderQueue.some(q => q.predictionId === p.predictionId);
             return `
                 <div class="col-md-6 col-lg-4">
                     <div class="trend-card">
@@ -469,11 +580,25 @@ function renderMarketDashboard() {
                         <div style="font-size:0.7rem; color:var(--ink-soft); margin-top:4px;">
                             <i class="bi bi-calendar-event"></i> ${escapeHtml(p.event || 'Seasonal')}
                         </div>
+                        <div style="margin-top:8px;">
+                            <button class="btn btn-sm ${inQueue ? 'btn-success' : 'btn-outline-secondary'} add-reorder-btn" data-prediction='${JSON.stringify(p).replace(/'/g, "&#39;")}'>
+                                <i class="bi ${inQueue ? 'bi-check' : 'bi-plus'}"></i> ${inQueue ? 'Added' : 'Add to Reorder'}
+                            </button>
+                        </div>
                     </div>
                 </div>
             `;
         }).join('');
     }
+
+    grid.querySelectorAll('.add-reorder-btn').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            const predData = JSON.parse(this.dataset.prediction);
+            toggleReorderQueueItem(predData);
+            renderMarketDashboard();
+        });
+    });
 
     document.getElementById('predictionCount').textContent = predictions.length;
     document.getElementById('currentSeason').textContent = getSeasonLabel(getCurrentSeason());
@@ -482,6 +607,9 @@ function renderMarketDashboard() {
 
     renderSeasonalTrends();
     renderReorderIntelligence();
+    updateReorderQueueBadge();
+
+    if (predictions.length) calculatePredictionAccuracy();
 }
 
 function renderSeasonalTrends() {
@@ -493,6 +621,21 @@ function renderSeasonalTrends() {
         panel.innerHTML = `<div class="empty-state"><i class="bi bi-calendar-range"></i> Seasonal data not available.</div>`;
         return;
     }
+
+    const highImpactEvents = (upcomingEvents || [])
+        .filter(e => e.impact === 'High')
+        .slice(0, 5);
+
+    let eventsHtml = '';
+    if (highImpactEvents.length) {
+        eventsHtml = `<div style="margin-top:8px; border-top:1px solid var(--line); padding-top:8px;">
+            <div style="font-size:0.8rem; font-weight:600; color:var(--ink-soft);">📅 Upcoming events:</div>
+            <ul style="margin:4px 0 0; padding-left:1.2rem; font-size:0.8rem;">
+                ${highImpactEvents.map(e => `<li><strong>${escapeHtml(e.name)}</strong> ${e.date ? '('.concat(escapeHtml(e.date), ')') : ''}</li>`).join('')}
+            </ul>
+        </div>`;
+    }
+
     panel.innerHTML = `
         <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
             <span style="font-size:1.8rem;">${seasonData.icon}</span>
@@ -504,6 +647,7 @@ function renderSeasonalTrends() {
         <div style="font-size:0.85rem; color:var(--ink-soft); margin-top:4px;">
             ${marketPredictions.length ? `Based on AI analysis, ${marketPredictions.length} trending product ideas align with this season.` : 'Run research to get seasonal product suggestions.'}
         </div>
+        ${eventsHtml}
     `;
 }
 
@@ -544,7 +688,7 @@ function updateMarketStatus(message, type = 'info') {
     else badge.innerHTML = `<i class="bi bi-arrow-repeat me-1"></i> ${message}`;
 }
 
-// ─── Chat UI ─────────────────────────────────────────────
+// ─── Chat UI ──────────────────────────────────────────────
 function initChatUI() {
     const input = document.getElementById('user-input');
     const sendBtn = document.getElementById('send-btn');
@@ -622,112 +766,162 @@ function initChatUI() {
     });
 }
 
-// ─── Module initialisation ──────────────────────────────
+// ─── Chat function ────────────────────────────────────────
+let useWebSearch = true;
+
+async function sendChatMessage(userMessage) {
+    try {
+        const apiKey = getGeminiApiKey();
+        if (!apiKey) {
+            return { text: '⚠️ No Gemini API key found. Please set it in System Settings.', grounding: null };
+        }
+
+        const toggle = document.getElementById('webSearchToggle');
+        if (toggle) useWebSearch = toggle.checked;
+
+        const storeData = buildStoreDataSummary();
+        const eventsSummary = upcomingEvents.map(e => `${e.name} (${e.date}) - ${e.impact} impact`).join('; ');
+        const context = `
+**Current Store Data (Bangladesh, ${storeData.seasonLabel})**:
+- Total products: ${storeData.productCount}
+- Total sales: ${storeData.totalSales} | Revenue: $${storeData.totalRevenue.toFixed(2)}
+- Total stock value: $${storeData.totalStockValue.toFixed(2)}
+- Top selling items: ${storeData.topProducts.map(p => `${p.name} (${p.qty} sold)`).join(', ')}
+- Low stock items: ${storeData.lowStockItems.length ? storeData.lowStockItems.map(p => `${p.name} (${p.stock} left)`).join(', ') : 'None'}
+
+**Upcoming Events (${eventsSummary || 'None'})**:
+
+User question: ${userMessage}
+`;
+
+        if (useWebSearch) {
+            return await callGeminiWithGrounding(context, apiKey);
+        } else {
+            const model = await getAIModel();
+            const result = await model.generateContent(context);
+            const response = await result.response;
+            const text = response.text();
+            return { text, grounding: null };
+        }
+    } catch (err) {
+        console.error('Chat error:', err);
+        return { text: `Error: ${err.message}`, grounding: null };
+    }
+}
+
+// ─── Auto‑research (once per day) ──────────────────────────
+function runAutoResearchIfNeeded() {
+    const lastAuto = localStorage.getItem('lastAutoResearchDate');
+    const today = new Date().toISOString().split('T')[0];
+
+    if (lastAuto && lastAuto.startsWith(today)) {
+        console.log('✅ Auto‑research already done today.');
+        return;
+    }
+
+    console.log('🚀 Running daily auto‑research...');
+    runMarketResearch(false); // non‑forced, uses cached raw data if available
+}
+
+// ─── Module initialisation ────────────────────────────────
 function initMarketModule() {
-    initChatUI();
+    // Prevent duplicate initialisation
+    if (marketInitialized) return;
 
-    const refreshBtn = document.getElementById('refreshMarketBtn');
-    if (refreshBtn) {
-        refreshBtn.addEventListener('click', async () => {
-            if (isResearching) {
-                showToast('Research already in progress...', 'warning');
-                return;
-            }
-            if (!hasRole('admin') && !hasRole('manager')) {
-                showToast('You need admin or manager permissions.', 'error');
-                return;
-            }
-            await checkAndRunDailyResearch(true);
-        });
+    // Wait for products data to load from Firestore
+    if (!state.products || state.products.length === 0) {
+        console.log('⏳ Market module waiting for product data...');
+        setTimeout(initMarketModule, 500);
+        return;
     }
 
-    let marketInitialized = false;
-    const originalSwitchView = window.switchView;
-    if (originalSwitchView) {
-        window.switchView = function(view) {
-            originalSwitchView(view);
-            if (view === 'market' && !marketInitialized) {
-                marketInitialized = true;
-                setTimeout(async () => {
-                    await checkAndRunDailyResearch(false);
-                }, 500);
-            }
-        };
-    }
+    // Now data is ready
+    marketInitialized = true;
+    console.log('✅ Market module initialised');
 
-    const marketView = document.getElementById('view-market');
-    if (marketView && marketView.classList.contains('active')) {
-        setTimeout(async () => {
-            await checkAndRunDailyResearch(false);
-        }, 800);
+    // Load cached data from Firestore
+    loadCachedData().then(() => {
+        // Attach UI events
+        initChatUI();
+        loadReorderQueue();
+
+      // ─── Show All toggle (direct listener) ──
+const toggleBtn = document.getElementById('toggleShowAllPredictions');
+if (toggleBtn) {
+    toggleBtn.addEventListener('click', function() {
+        showAllPredictions = !showAllPredictions;
+        renderMarketDashboard();
+    });
+}
+
+        // ─── Refresh button ──
+        const refreshBtn = document.getElementById('refreshMarketBtn');
+        if (refreshBtn) {
+            refreshBtn.addEventListener('click', async () => {
+                if (isResearching) {
+                    showToast('Research already in progress...', 'warning');
+                    return;
+                }
+                if (!hasRole('admin') && !hasRole('manager')) {
+                    showToast('You need admin or manager permissions.', 'error');
+                    return;
+                }
+                await runMarketResearch(true); // force refresh
+            });
+        }
+
+        // ─── Reorder queue badge click ──
+        const badge = document.getElementById('reorderQueueBadge');
+        if (badge) {
+            badge.addEventListener('click', () => {
+                const dropdown = document.getElementById('reorderQueueDropdown');
+                if (dropdown) {
+                    const bsDropdown = bootstrap.Dropdown.getOrCreateInstance(dropdown);
+                    bsDropdown.toggle();
+                }
+            });
+        }
+
+        // ─── Run auto‑research if not done today ──
+        runAutoResearchIfNeeded();
+    });
+}
+
+// ─── Load cached data from Firestore ──────────────────────
+async function loadCachedData() {
+    try {
+        const settingsSnap = await db.collection('settings').doc('shop').get();
+        if (settingsSnap.exists) {
+            const data = settingsSnap.data();
+            if (data.marketPredictions && data.marketPredictions.length) {
+                marketPredictions = data.marketPredictions;
+                lastResearchDate = data.marketPredictionsDate?.toDate?.() || new Date();
+                window._lastMarketInsight = data.marketInsight || '';
+                upcomingEvents = data.upcomingEvents || [];
+                state.upcomingEvents = upcomingEvents;
+                renderMarketDashboard();
+                updateMarketStatus(`📦 Loaded cached data (${fmtDate(lastResearchDate)})`, 'info');
+                return true;
+            }
+        }
+        return false;
+    } catch (err) {
+        console.warn('Failed to load cached market data:', err);
+        return false;
     }
 }
 
 // ─── Expose for debugging ────────────────────────────────
 window.__market = {
-    checkAndRunDailyResearch,
     runMarketResearch,
     renderMarketDashboard,
     sendChatMessage,
     marketPredictions: () => marketPredictions,
+    toggleReorderQueueItem,
+    reorderQueue: () => reorderQueue,
+    initMarketModule,
 };
 
-// ─── Auto‑init ────────────────────────────────────────────
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initMarketModule);
-} else {
-    initMarketModule();
-}
-        // This patch overrides switchView to include the "about" view
-        document.addEventListener('DOMContentLoaded', function() {
-            // If switchView is already defined, we override it.
-            // If not, we define a fallback.
-            if (typeof switchView === 'function') {
-                const original = switchView;
-                window.switchView = function(view) {
-                    // Call the original logic
-                    original(view);
-                    // Ensure the title is set for "about"
-                    if (view === 'about') {
-                        document.getElementById('pageTitle').textContent = 'About / Contact';
-                    }
-                    // The original should have already toggled active classes,
-                    // but if it didn't, we force it.
-                    const target = document.getElementById('view-' + view);
-                    if (target) {
-                        // If the original didn't add active, we add it
-                        if (!target.classList.contains('active')) {
-                            document.querySelectorAll('.app-view').forEach(v => v.classList.remove('active'));
-                            target.classList.add('active');
-                        }
-                    }
-                };
-            } else {
-                // Fallback definition (should not happen, but just in case)
-                window.switchView = function(view) {
-                    document.querySelectorAll('.app-view').forEach(v => v.classList.remove('active'));
-                    const target = document.getElementById('view-' + view);
-                    if (target) target.classList.add('active');
-                    const titles = {
-                        dashboard: 'Dashboard',
-                        pos: 'Checkout / POS',
-                        products: 'Products',
-                        stocklogs: 'Stock In / Out',
-                        sales: 'Sales Ledger',
-                        customers: 'Customers',
-                        suppliers: 'Suppliers',
-                        expiry: 'Expiry Alerts',
-                        market: 'Market Research',
-                        reports: 'Reports',
-                        notes: 'Notes',
-                        users: 'User Management',
-                        settings: 'System Settings',
-                        activity: 'Activity Log',
-                        about: 'About / Contact'
-                    };
-                    document.getElementById('pageTitle').textContent = titles[view] || view;
-                    if (typeof applyRoleVisibility === 'function') applyRoleVisibility(state?.currentUser?.role);
-                };
-            }
-        });
-    
+// ============================================================
+// NO AUTO‑INIT HERE — will be called from app.js after data loads
+// ============================================================
