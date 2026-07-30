@@ -21,8 +21,7 @@
     </script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js">
     </script>
-    <!-- AdSense script -->
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3774020708077159" crossorigin="anonymous"></script>
+    <!-- AdSense script removed -->
     <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -104,15 +103,7 @@
                 <span>Signed in as <span id="sidebarUserName">—</span></span>
                 <button class="dark-toggle-btn" id="darkToggleBtn" title="Toggle dark mode"><i class="bi bi-moon"></i></button>
             </div>
-            <!-- Sidebar display ad (Add 1) -->
-            <div style="padding: 0.75rem 1.1rem; border-top: 1px solid rgba(255,255,255,0.08);">
-                <ins class="adsbygoogle"
-                     style="display:block"
-                     data-ad-client="ca-pub-3774020708077159"
-                     data-ad-slot="7365234098"
-                     data-ad-format="auto"
-                     data-full-width-responsive="true"></ins>
-            </div>
+            <!-- Sidebar ad removed -->
         </aside>
 
         <!-- MAIN AREA -->
@@ -136,7 +127,7 @@
                         </div>
                     </div>
 
-                    <!-- ===== NEW: Reorder Queue Dropdown ===== -->
+                    <!-- Reorder Queue Dropdown -->
                     <div class="dropdown">
                         <button class="bell-btn" id="reorderQueueBadge" data-bs-toggle="dropdown" aria-expanded="false" style="display:none;">
                             <i class="bi bi-cart-plus"></i>
@@ -168,15 +159,7 @@
                 </div>
             </div>
 
-            <!-- Display ad right below topbar -->
-            <div class="content-pad" style="padding-top:0; margin-bottom:0.5rem;">
-                <ins class="adsbygoogle"
-                     style="display:block"
-                     data-ad-client="ca-pub-3774020708077159"
-                     data-ad-slot="6575877284"
-                     data-ad-format="auto"
-                     data-full-width-responsive="true"></ins>
-            </div>
+            <!-- Top ad removed – no empty div here anymore -->
 
             <div class="content-pad">
                 <!-- ===== DASHBOARD ===== -->
@@ -285,18 +268,7 @@
                         </div>
                     </div>
 
-                    <!-- Display ad between charts and low stock -->
-                    <div class="row g-3 mt-2">
-                        <div class="col-12">
-                            <ins class="adsbygoogle"
-                                 style="display:block"
-                                 data-ad-client="ca-pub-3774020708077159"
-                                 data-ad-slot="7365234098"
-                                 data-ad-format="auto"
-                                 data-full-width-responsive="true"></ins>
-                        </div>
-                    </div>
-
+                    <!-- Ad between charts and low stock – removed -->
                     <!-- Low stock watchlist + Stock movement summary -->
                     <div class="row mt-3 ">
                         <div class="col-lg-4 mb-3 mb-lg-0">
@@ -416,15 +388,7 @@
 
                 <!-- ===== PRODUCTS ===== -->
                 <div class="app-view" id="view-products">
-                    <!-- Display ad above products table -->
-                    <div class="mb-3">
-                        <ins class="adsbygoogle"
-                             style="display:block"
-                             data-ad-client="ca-pub-3774020708077159"
-                             data-ad-slot="6575877284"
-                             data-ad-format="auto"
-                             data-full-width-responsive="true"></ins>
-                    </div>
+                    <!-- Ad above products removed -->
                     <div class="panel">
                         <div class="panel-head">
                             <h5><i class="bi bi-box-seam me-2 text-success"></i>Products</h5>
@@ -447,15 +411,7 @@
 
                 <!-- ===== STOCK LOGS ===== -->
                 <div class="app-view manager-only" id="view-stocklogs">
-                    <!-- Display ad -->
-                    <div class="mb-3">
-                        <ins class="adsbygoogle"
-                             style="display:block"
-                             data-ad-client="ca-pub-3774020708077159"
-                             data-ad-slot="7365234098"
-                             data-ad-format="auto"
-                             data-full-width-responsive="true"></ins>
-                    </div>
+                    <!-- Ad above stock logs removed -->
                     <div class="panel">
                         <div class="panel-head">
                             <h5><i class="bi bi-arrow-left-right me-2 text-success"></i>Stock in / out history</h5>
@@ -490,15 +446,7 @@
 
                 <!-- ===== REPORTS ===== -->
                 <div class="app-view manager-only" id="view-reports">
-                    <!-- Display ad -->
-                    <div class="mb-3">
-                        <ins class="adsbygoogle"
-                             style="display:block"
-                             data-ad-client="ca-pub-3774020708077159"
-                             data-ad-slot="6575877284"
-                             data-ad-format="auto"
-                             data-full-width-responsive="true"></ins>
-                    </div>
+                    <!-- Ad above reports removed -->
                     <div class="panel mb-3">
                         <div class="panel-head">
                             <h5><i class="bi bi-calendar-range me-2 text-success"></i>Date range</h5>
@@ -978,8 +926,6 @@
                         <div class="ai-text" id="marketAiInsight">Analyzing seasonal patterns, social media trends, and search volume data for Bangladesh...</div>
                     </div>
 
-
-
                     <!-- Predictions Panel with "Show All" toggle -->
                     <div class="panel mb-3">
                         <div class="panel-head">
@@ -1185,8 +1131,7 @@
                                         <div style="width:80px;height:80px;border-radius:50%;background:var(--brand-gradient);color:#fff;display:flex;align-items:center;justify-content:center;font-size:2rem;font-weight:700;box-shadow:0 8px 24px rgba(var(--brand-rgb),0.35);">
                                             R
                                         </div>
-                                        <img src="/profile.jpg" alt="Riaz" style="width:80px;height:80px;border-radius:50%;object-fit:cover;box-shadow:0 8px 24px rgba(var(--brand-rgb),0.35);position:absolute;top:0;left:0;" onerror="this.style.display='none'" />
-                                    </div>
+<img id="productImagePreview" src="/profile.jpg" alt="Product image" style="...">                                    </div>
                                     <button type="button" class="btn-remove-img" id="removeProductImageBtn" title="Remove image"><i class="bi bi-x"></i></button>
                                 </div>
                                 <div>
@@ -1617,6 +1562,620 @@
     <script defer  src="market.js"></script>
     <script defer src="barcode.js"></script>
     <script defer src="app.js"></script>
+
+    <!-- ==========================================================
+         BOTTOM NAVIGATION BAR – Mobile-first
+         ========================================================== -->
+
+    <!-- ===== BOTTOM NAVIGATION ===== -->
+    <nav class="bottom-nav" id="bottomNav" aria-label="Main navigation">
+        <a class="bottom-nav-item active" data-view="dashboard" title="Dashboard">
+            <i class="bi bi-grid-1x2"></i>
+            <span>Home</span>
+        </a>
+        <a class="bottom-nav-item" data-view="pos" title="Checkout">
+            <i class="bi bi-cart3"></i>
+            <span>POS</span>
+        </a>
+        <a class="bottom-nav-item" data-view="products" title="Products">
+            <i class="bi bi-box-seam"></i>
+            <span>Products</span>
+        </a>
+        <a class="bottom-nav-item" data-view="sales" title="Sales">
+            <i class="bi bi-receipt"></i>
+            <span>Sales</span>
+        </a>
+        <a class="bottom-nav-item" id="bottomNavMore" title="More">
+            <i class="bi bi-grid-3x3-gap"></i>
+            <span>More</span>
+        </a>
+    </nav>
+
+    <!-- ===== MORE MENU – Bottom Sheet ===== -->
+    <div class="bottom-sheet-overlay" id="moreSheetOverlay">
+        <div class="bottom-sheet" id="moreSheet">
+            <div class="bottom-sheet-handle"></div>
+            <div class="bottom-sheet-header">
+                <span class="bottom-sheet-title">All sections</span>
+                <button class="bottom-sheet-close" id="moreSheetClose"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="bottom-sheet-grid" id="moreSheetGrid">
+                <!-- More items will be rendered by JavaScript -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================================
+         BOTTOM NAV STYLES & SCRIPT (inline)
+         ========================================================== -->
+    <style>
+        /* ----- Bottom Navigation Bar ----- */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 1040;
+            display: flex;
+            align-items: stretch;
+            justify-content: space-around;
+            background: var(--card);
+            border-top: 1px solid var(--line);
+            padding: 0.3rem 0 env(safe-area-inset-bottom, 0.3rem) 0;
+            box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.08);
+            transition: transform 0.25s var(--ease), background var(--transition), border var(--transition);
+            height: 62px;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            background: rgba(var(--card-rgb, 255, 255, 255), 0.92);
+        }
+        [data-bs-theme="dark"] .bottom-nav {
+            background: rgba(23, 35, 31, 0.94);
+            border-top-color: var(--line);
+            box-shadow: 0 -4px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .bottom-nav-item {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.05rem;
+            padding: 0.2rem 0.2rem;
+            text-decoration: none;
+            color: var(--ink-soft);
+            font-size: 0.6rem;
+            font-weight: 600;
+            border-radius: 12px;
+            transition: color 0.15s var(--ease), transform 0.15s var(--ease), background 0.15s;
+            cursor: pointer;
+            min-height: 48px;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            position: relative;
+            border: none;
+            background: transparent;
+            font-family: inherit;
+            letter-spacing: 0.02em;
+        }
+        .bottom-nav-item i {
+            font-size: 1.35rem;
+            line-height: 1.3;
+            transition: transform 0.2s var(--ease);
+            will-change: transform;
+        }
+        .bottom-nav-item span {
+            line-height: 1.2;
+            font-size: 0.55rem;
+            letter-spacing: 0.03em;
+            opacity: 0.8;
+            white-space: nowrap;
+        }
+        .bottom-nav-item:hover {
+            color: var(--brand);
+        }
+        .bottom-nav-item:active {
+            transform: scale(0.92);
+        }
+        .bottom-nav-item.active {
+            color: var(--brand);
+        }
+        .bottom-nav-item.active i {
+            transform: translateY(-2px) scale(1.05);
+            filter: drop-shadow(0 2px 6px rgba(var(--brand-rgb), 0.3));
+        }
+        .bottom-nav-item.active::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 30%;
+            right: 30%;
+            height: 3px;
+            background: var(--brand-gradient);
+            border-radius: 0 0 4px 4px;
+        }
+        [data-bs-theme="dark"] .bottom-nav-item.active::after {
+            background: var(--brand-gradient);
+        }
+
+        /* Badge on nav item */
+        .bottom-nav-item .nav-badge {
+            position: absolute;
+            top: 2px;
+            right: 50%;
+            transform: translateX(calc(50% + 16px));
+            background: var(--danger);
+            color: #fff;
+            border-radius: 50%;
+            font-size: 0.55rem;
+            min-width: 16px;
+            height: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            padding: 0 4px;
+            box-shadow: 0 2px 8px rgba(var(--danger-rgb, 193, 68, 60), 0.4);
+            font-family: 'JetBrains Mono', monospace;
+            border: 2px solid var(--card);
+            pointer-events: none;
+        }
+        [data-bs-theme="dark"] .bottom-nav-item .nav-badge {
+            border-color: var(--card);
+        }
+
+        /* ----- Bottom Sheet (More menu) ----- */
+        .bottom-sheet-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 1050;
+            display: none;
+            align-items: flex-end;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.45);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            animation: fadeIn 0.25s var(--ease);
+            padding-bottom: env(safe-area-inset-bottom, 0);
+        }
+        .bottom-sheet-overlay.open {
+            display: flex;
+        }
+        .bottom-sheet {
+            background: var(--card);
+            border-radius: 20px 20px 0 0;
+            width: 100%;
+            max-width: 480px;
+            max-height: 70vh;
+            padding: 0.75rem 0.75rem 1.5rem;
+            box-shadow: 0 -12px 48px rgba(0, 0, 0, 0.3);
+            animation: slideUp 0.3s var(--ease);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: background var(--transition);
+            margin: 0 env(safe-area-inset-right, 0) 0 env(safe-area-inset-left, 0);
+        }
+        [data-bs-theme="dark"] .bottom-sheet {
+            background: var(--card);
+            box-shadow: 0 -12px 48px rgba(0, 0, 0, 0.6);
+        }
+        .bottom-sheet-handle {
+            width: 40px;
+            height: 4px;
+            border-radius: 4px;
+            background: var(--line);
+            margin: 0 auto 0.5rem;
+            flex-shrink: 0;
+        }
+        .bottom-sheet-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.25rem 0.5rem 0.75rem;
+            flex-shrink: 0;
+            border-bottom: 1px solid var(--line-2);
+        }
+        .bottom-sheet-title {
+            font-weight: 700;
+            font-size: 1rem;
+            color: var(--ink);
+            font-family: 'Sora', system-ui, sans-serif;
+        }
+        .bottom-sheet-close {
+            background: var(--paper);
+            border: none;
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            color: var(--ink-soft);
+            cursor: pointer;
+            transition: background 0.15s, transform 0.15s;
+        }
+        .bottom-sheet-close:hover {
+            background: var(--line);
+            transform: rotate(90deg);
+        }
+        .bottom-sheet-close:active {
+            transform: scale(0.9);
+        }
+        .bottom-sheet-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.4rem;
+            padding: 0.75rem 0.25rem 0.25rem;
+            overflow-y: auto;
+            flex: 1;
+            align-content: start;
+        }
+        .bottom-sheet-grid .sheet-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0.15rem;
+            padding: 0.6rem 0.2rem;
+            border-radius: 12px;
+            background: var(--paper);
+            border: 1px solid transparent;
+            transition: background 0.15s, border-color 0.15s, transform 0.12s;
+            cursor: pointer;
+            text-decoration: none;
+            color: var(--ink);
+            font-size: 0.6rem;
+            font-weight: 600;
+            min-height: 62px;
+            -webkit-tap-highlight-color: transparent;
+            text-align: center;
+        }
+        .bottom-sheet-grid .sheet-item:active {
+            transform: scale(0.94);
+        }
+        .bottom-sheet-grid .sheet-item:hover {
+            background: var(--brand-soft);
+            border-color: var(--brand);
+        }
+        .bottom-sheet-grid .sheet-item i {
+            font-size: 1.4rem;
+            color: var(--brand-dark);
+            transition: transform 0.15s;
+        }
+        [data-bs-theme="dark"] .bottom-sheet-grid .sheet-item i {
+            color: var(--brand-light);
+        }
+        .bottom-sheet-grid .sheet-item:hover i {
+            transform: translateY(-2px) scale(1.05);
+        }
+        .bottom-sheet-grid .sheet-item .sheet-label {
+            font-size: 0.55rem;
+            opacity: 0.8;
+            line-height: 1.2;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .bottom-sheet-grid .sheet-item .role-tag {
+            font-size: 0.45rem;
+            text-transform: uppercase;
+            background: var(--line-2);
+            padding: 0.05rem 0.35rem;
+            border-radius: 8px;
+            color: var(--ink-soft);
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            margin-top: 0.05rem;
+        }
+        .bottom-sheet-grid .sheet-item.hidden-item {
+            display: none;
+        }
+
+        /* Animations */
+        @keyframes slideUp {
+            from {
+                transform: translateY(100%);
+                opacity: 0.4;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+
+        /* ----- Responsive: hide bottom nav on larger screens ----- */
+        @media (min-width: 992px) {
+            .bottom-nav {
+                display: none;
+            }
+            .bottom-sheet-overlay {
+                display: none !important;
+            }
+        }
+
+        /* ----- Adjust main content padding for mobile ----- */
+        @media (max-width: 991px) {
+            .content-pad {
+                padding-bottom: 80px;
+            }
+            .main-area .topbar {
+                padding-right: 0.75rem;
+            }
+            .modal-dialog {
+                margin-bottom: 80px;
+            }
+        }
+
+        /* Small phones */
+        @media (max-width: 420px) {
+            .bottom-nav {
+                height: 56px;
+                padding-top: 0.15rem;
+            }
+            .bottom-nav-item i {
+                font-size: 1.15rem;
+            }
+            .bottom-nav-item span {
+                font-size: 0.5rem;
+            }
+            .bottom-sheet-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 0.3rem;
+            }
+            .bottom-sheet-grid .sheet-item {
+                min-height: 54px;
+                padding: 0.4rem 0.1rem;
+            }
+            .bottom-sheet-grid .sheet-item i {
+                font-size: 1.2rem;
+            }
+            .content-pad {
+                padding-bottom: 70px;
+            }
+        }
+
+        /* Safe area */
+        @supports (padding: max(0px)) {
+            .bottom-nav {
+                padding-bottom: max(0.3rem, env(safe-area-inset-bottom, 0.3rem));
+            }
+            .bottom-sheet {
+                padding-bottom: max(1.5rem, env(safe-area-inset-bottom, 1.5rem));
+            }
+            .bottom-sheet-overlay {
+                padding-bottom: env(safe-area-inset-bottom, 0);
+            }
+        }
+    </style>
+
+    <script>
+        (function() {
+            'use strict';
+
+            // ─── Bottom Nav Click Handling ──────────────────────────
+            function initBottomNav() {
+                const navItems = document.querySelectorAll('.bottom-nav-item[data-view]');
+                const moreBtn = document.getElementById('bottomNavMore');
+                const sheetOverlay = document.getElementById('moreSheetOverlay');
+                const sheetClose = document.getElementById('moreSheetClose');
+                const sheetGrid = document.getElementById('moreSheetGrid');
+
+                // ── Nav items ──
+                navItems.forEach(item => {
+                    item.addEventListener('click', function(e) {
+                        const view = this.dataset.view;
+                        if (view && typeof switchView === 'function') {
+                            switchView(view);
+                            // Update active state
+                            document.querySelectorAll('.bottom-nav-item').forEach(el => el.classList.remove(
+                            'active'));
+                            this.classList.add('active');
+                            closeMoreSheet();
+                        }
+                    });
+                });
+
+                // ── More button ──
+                if (moreBtn) {
+                    moreBtn.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        toggleMoreSheet();
+                    });
+                }
+
+                // ── Sheet close ──
+                if (sheetClose) {
+                    sheetClose.addEventListener('click', closeMoreSheet);
+                }
+
+                // ── Overlay click closes sheet ──
+                if (sheetOverlay) {
+                    sheetOverlay.addEventListener('click', function(e) {
+                        if (e.target === this) closeMoreSheet();
+                    });
+                }
+
+                // ── Escape key closes sheet ──
+                document.addEventListener('keydown', function(e) {
+                    if (e.key === 'Escape') closeMoreSheet();
+                });
+
+                // ── Build the "More" sheet grid ──
+                buildMoreSheet();
+
+                // ── Sync active state when view changes ──
+                document.addEventListener('click', function(e) {
+                    const link = e.target.closest('.sidebar-nav .nav-link');
+                    if (link && link.dataset.view) {
+                        const view = link.dataset.view;
+                        document.querySelectorAll('.bottom-nav-item[data-view]').forEach(el => {
+                            el.classList.toggle('active', el.dataset.view === view);
+                        });
+                        const moreBtn2 = document.getElementById('bottomNavMore');
+                        if (moreBtn2) moreBtn2.classList.remove('active');
+                        closeMoreSheet();
+                    }
+                });
+
+                // ── Close sheet on route change ──
+                const origSwitch = window.switchView;
+                if (origSwitch) {
+                    window.switchView = function(view) {
+                        origSwitch(view);
+                        closeMoreSheet();
+                        document.querySelectorAll('.bottom-nav-item[data-view]').forEach(el => {
+                            el.classList.toggle('active', el.dataset.view === view);
+                        });
+                        const moreBtn3 = document.getElementById('bottomNavMore');
+                        if (moreBtn3) moreBtn3.classList.remove('active');
+                    };
+                }
+
+                console.log('✅ Bottom navigation initialised');
+            }
+
+            // ─── Build More Sheet ──────────────────────────────────
+            function buildMoreSheet() {
+                const grid = document.getElementById('moreSheetGrid');
+                if (!grid) return;
+
+                const moreViews = [
+                    { view: 'customers', icon: 'bi-people', label: 'Customers' },
+                    { view: 'suppliers', icon: 'bi-truck', label: 'Suppliers', role: 'manager' },
+                    { view: 'stocklogs', icon: 'bi-arrow-left-right', label: 'Stock Logs', role: 'manager' },
+                    { view: 'reports', icon: 'bi-bar-chart', label: 'Reports', role: 'manager' },
+                    { view: 'expiry', icon: 'bi-calendar-x', label: 'Expiry Alerts', role: 'manager' },
+                    { view: 'market', icon: 'bi-graph-up-arrow', label: 'Market Research', role: 'manager' },
+                    { view: 'notes', icon: 'bi-sticky', label: 'Notes' },
+                    { view: 'users', icon: 'bi-people-fill', label: 'Users', role: 'admin' },
+                    { view: 'settings', icon: 'bi-gear', label: 'Settings', role: 'admin' },
+                    { view: 'activity', icon: 'bi-clock-history', label: 'Activity Log', role: 'admin' },
+                    { view: 'about', icon: 'bi-info-circle', label: 'About' },
+                ];
+
+                const currentRole = window.state?.currentUser?.role || 'staff';
+
+                let html = '';
+                moreViews.forEach(item => {
+                    if (item.role === 'admin' && currentRole !== 'admin') return;
+                    if (item.role === 'manager' && !['admin', 'manager'].includes(currentRole)) return;
+
+                    html += `
+                            <div class="sheet-item" data-view="${item.view}">
+                                <i class="bi ${item.icon}"></i>
+                                <span class="sheet-label">${item.label}</span>
+                                ${item.role ? `<span class="role-tag">${item.role}</span>` : ''}
+                            </div>
+                        `;
+                });
+
+                grid.innerHTML = html;
+
+                grid.querySelectorAll('.sheet-item').forEach(el => {
+                    el.addEventListener('click', function() {
+                        const view = this.dataset.view;
+                        if (view && typeof switchView === 'function') {
+                            switchView(view);
+                            document.querySelectorAll('.bottom-nav-item[data-view]').forEach(nav => {
+                                nav.classList.toggle('active', nav.dataset.view === view);
+                            });
+                            const moreBtn = document.getElementById('bottomNavMore');
+                            if (moreBtn) moreBtn.classList.remove('active');
+                            closeMoreSheet();
+                        }
+                    });
+                });
+            }
+
+            // ─── Sheet controls ────────────────────────────────────
+            function openMoreSheet() {
+                const overlay = document.getElementById('moreSheetOverlay');
+                if (overlay) {
+                    overlay.classList.add('open');
+                    document.body.style.overflow = 'hidden';
+                    buildMoreSheet();
+                    const moreBtn = document.getElementById('bottomNavMore');
+                    if (moreBtn) moreBtn.classList.add('active');
+                }
+            }
+
+            function closeMoreSheet() {
+                const overlay = document.getElementById('moreSheetOverlay');
+                if (overlay) {
+                    overlay.classList.remove('open');
+                    document.body.style.overflow = '';
+                    const moreBtn = document.getElementById('bottomNavMore');
+                    if (moreBtn) moreBtn.classList.remove('active');
+                }
+            }
+
+            function toggleMoreSheet() {
+                const overlay = document.getElementById('moreSheetOverlay');
+                if (overlay && overlay.classList.contains('open')) {
+                    closeMoreSheet();
+                } else {
+                    openMoreSheet();
+                }
+            }
+
+            // ─── Expose for global use ─────────────────────────────
+            window.__bottomNav = {
+                init: initBottomNav,
+                openMoreSheet,
+                closeMoreSheet,
+                toggleMoreSheet,
+                buildMoreSheet,
+            };
+
+            // ─── Auto-init when DOM is ready ──────────────────────
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', () => {
+                    setTimeout(initBottomNav, 400);
+                });
+            } else {
+                setTimeout(initBottomNav, 200);
+            }
+
+            // ─── Rebuild sheet when modal opens ──────────────────
+            const overlay = document.getElementById('moreSheetOverlay');
+            if (overlay) {
+                const observer = new MutationObserver(function(mutations) {
+                    mutations.forEach(function(mutation) {
+                        if (mutation.attributeName === 'class') {
+                            if (overlay.classList.contains('open')) {
+                                buildMoreSheet();
+                            }
+                        }
+                    });
+                });
+                observer.observe(overlay, { attributes: true });
+            }
+
+            // ─── Rebuild on role change ────────────────────────────
+            const origRenderUsers = window.renderUsers;
+            if (origRenderUsers) {
+                window.renderUsers = function() {
+                    origRenderUsers();
+                    buildMoreSheet();
+                };
+            }
+
+            console.log('✅ Bottom nav module loaded');
+
+        })();
+    </script>
 
 </body>
 </html>
