@@ -9,7 +9,7 @@ function canAddProduct(products){return(products||[]).length<limits().products;}
 function canCompleteSale(sales){return monthlySalesCount(sales)<limits().salesPerMonth;}
 function rollDay(){const d=new Date().toISOString().slice(0,10);if(d!==usageDay){usageDay=d;aiRequestsToday=0;aiTokensUsed=0;}}
 function canUseAI(){rollDay();return aiTokensUsed<limits().aiTokensPerSession&&aiRequestsToday<limits().aiSessionsPerDay;}
-function recordAIUsage(m){rollDay();const t=Number(m&&(m.totalTokenCount||(Number(m.promptTokenCount||0)+Number(m.candidatesTokenCount||0)))||0);aiTokensUsed+=Number.isFinite(t)&&t>0?t:0;aiRequestsToday++;return{used:aiTokensUsed,limit:limits().aiTokensPerSession,remaining:Math.max(0,limits().aiTokensPerSession-aiTokensUsed)};}
+function recordAIUsage(m,fallback){rollDay();const t=Number(m&&(m.totalTokenCount||(Number(m.promptTokenCount||0)+Number(m.candidatesTokenCount||0)))||fallback||0);aiTokensUsed+=Number.isFinite(t)&&t>0?t:0;aiRequestsToday++;return{used:aiTokensUsed,limit:limits().aiTokensPerSession,remaining:Math.max(0,limits().aiTokensPerSession-aiTokensUsed)};}
 function aiStatus(){return{used:aiTokensUsed,limit:limits().aiTokensPerSession,remaining:Math.max(0,limits().aiTokensPerSession-aiTokensUsed)};}
 global.PlanLimits=Object.freeze({PLANS:PLANS,currentPlan:currentPlan,limits:limits,monthlySalesCount:monthlySalesCount,canAddProduct:canAddProduct,canCompleteSale:canCompleteSale,canUseAI:canUseAI,recordAIUsage:recordAIUsage,aiStatus:aiStatus});
 })(window);
