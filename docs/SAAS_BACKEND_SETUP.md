@@ -10,7 +10,8 @@ claim that the existing app is already safe for public multi-tenant sales.
 - `GET /api/health` reports whether required server-side configuration exists.
 - `POST /api/ai/generate` verifies a Firebase ID token, uses the server-only
   Gemini key, and applies a Firestore transaction-based daily token/request
-  reservation. Paid limits are granted only from a server-maintained
+  reservation. The market research and assistant frontend now call this route.
+  Paid limits are granted only from a server-maintained
   `users/{uid}.billing` record with `source: "whop"` and `status: "active"`.
 - `POST /api/webhooks/whop` verifies the raw Whop webhook signature and stores
   an idempotent event receipt in `whopWebhookInbox`. It intentionally does not
@@ -49,9 +50,11 @@ values where applicable.
 4. Configure the Whop product and exact variant IDs for this StockLedger app.
    The currently known Pixforme Whop product is a different product and must
    not be reused as a StockLedger subscription without an explicit decision.
-5. Move the existing Gemini key out of `settings/shop` and local storage only
-   after the Vercel server key is configured and the frontend has been switched
-   to the server endpoint. Rotate any key that may have been exposed.
+5. The settings UI no longer accepts or writes Gemini keys, and AI calls now use
+   the server endpoint. The old `geminiApiKey` field may still exist in the
+   Firestore settings document and in older activity-log records. After the
+   server key is configured and AI is verified, remove the legacy Firestore field
+   and rotate any key that may have been exposed.
 
 ## Local checks
 
