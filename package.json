@@ -8,5 +8,8 @@
   "dependencies": {
     "@whop/sdk": "^2.8.1",
     "firebase-admin": "^13.0.0"
+  },
+  "scripts": {
+    "check": "node --check 'api/[...path].js' && node --check Free/app.js && node --check Free/auth.js && node --check Free/market.js && node --check Free/pos.js && node --check Free/plan-limits.js"
   }
 }
