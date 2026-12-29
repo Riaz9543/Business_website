@@ -117,6 +117,7 @@ async function callGeminiWithGrounding(prompt, apiKey) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
     const requestBody = {
         contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { maxOutputTokens: 1024 },
         tools: [{ googleSearch: {} }]
     };
 
@@ -132,7 +133,7 @@ async function callGeminiWithGrounding(prompt, apiKey) {
     if (!candidate) throw new Error('No candidate returned');
     const text = candidate.content?.parts?.[0]?.text || 'No text returned.';
     const grounding = candidate.groundingMetadata || null;
-    return { text, grounding };
+    return { text, grounding, usageMetadata: data.usageMetadata || null };
 }
 
 // ─── Dedicated Event Fetcher ─────────────────────────────
@@ -245,6 +246,10 @@ async function runMarketResearch(forceRefresh = false) {
     updateMarketStatus('🔍 Fetching latest market trends & events...', 'info');
 
     try {
+        if (window.PlanLimits && !PlanLimits.canUseAI()) {
+            const status = PlanLimits.aiStatus();
+            return { text: "AI assistant limit reached. Used " + status.used + " of " + status.limit + " session tokens. Start a new session or upgrade your plan.", grounding: null };
+        }
         const apiKey = getGeminiApiKey();
         if (!apiKey) {
             throw new Error('Gemini API key missing. Please set it in System Settings.');
@@ -794,15 +799,18 @@ async function sendChatMessage(userMessage) {
 User question: ${userMessage}
 `;
 
+        let result;
         if (useWebSearch) {
-            return await callGeminiWithGrounding(context, apiKey);
+            result = await callGeminiWithGrounding(context, apiKey);
         } else {
             const model = await getAIModel();
-            const result = await model.generateContent(context);
-            const response = await result.response;
-            const text = response.text();
-            return { text, grounding: null };
+            const generated = await model.generateContent(context);
+            const response = await generated.response;
+            result = { text: response.text(), grounding: null, usageMetadata: response.usageMetadata || null };
         }
+        const usage = window.PlanLimits ? PlanLimits.recordAIUsage(result.usageMetadata) : null;
+        if (usage) result.text += "\n\n[Session usage: " + usage.used + "/" + usage.limit + " tokens]";
+        return result;
     } catch (err) {
         console.error('Chat error:', err);
         return { text: `Error: ${err.message}`, grounding: null };
