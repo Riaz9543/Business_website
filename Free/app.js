@@ -1862,6 +1862,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (!name || !email || !password) { errEl.textContent = "All fields are required.";
                 errEl.style.display = "block"; return; }
             try {
+                if (window.PlanLimits) {
+                    const maxAccounts = 1 + PlanLimits.limits().staff;
+                    if ((state.users || []).length >= maxAccounts) {
+                        throw new Error("Your " + PlanLimits.currentPlan() + " plan allows " + PlanLimits.limits().staff + " staff account(s), plus the owner. Upgrade to add another staff member.");
+                    }
+                }
                 const secondaryAuth = getSecondaryApp().auth();
                 const cred = await secondaryAuth.createUserWithEmailAndPassword(email, password);
                 await db.collection("users").doc(cred.user.uid).set({
