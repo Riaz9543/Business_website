@@ -1475,6 +1475,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             const errEl = document.getElementById("productFormError");
             errEl.style.display = "none";
             const id = document.getElementById("productId").value;
+            if (!id && window.PlanLimits && !PlanLimits.canAddProduct(state.products)) {
+                const cap = PlanLimits.limits().products;
+                errEl.textContent = "Your " + PlanLimits.currentPlan() + " plan allows up to " + cap + " products. Upgrade to add more. Existing products will not be deleted.";
+                errEl.style.display = "block";
+                return;
+            }
             const payload = {
                 name: document.getElementById("productName").value.trim(),
                 sku: document.getElementById("productSku").value.trim(),
