@@ -1094,9 +1094,8 @@ function hydrateSettingsForm() {
     document.getElementById("settingShopName").value = state.settings.shopName || "";
     document.getElementById("settingCurrency").value = state.settings.currencySymbol || "$";
     document.getElementById("settingThreshold").value = state.settings.lowStockThreshold ?? 10;
-    // Prefer localStorage if Firestore doesn't have the key, but also fallback to state.settings
-    const savedKey = localStorage.getItem('geminiApiKey') || state.settings.geminiApiKey || "";
-    document.getElementById("settingGeminiKey").value = savedKey;
+    const keyStatus = document.getElementById("settingGeminiKey");
+    if (keyStatus) keyStatus.value = "Managed securely in Vercel server environment";
 }
 
 // ============================================================
@@ -1692,17 +1691,12 @@ document.addEventListener("DOMContentLoaded", async () => {
                 shopName: document.getElementById("settingShopName").value.trim(),
                 currencySymbol: document.getElementById("settingCurrency").value.trim() || "$",
                 lowStockThreshold: parseInt(document.getElementById("settingThreshold").value, 10) || 0,
-                geminiApiKey: document.getElementById("settingGeminiKey").value.trim(),
                 updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
                 updatedBy: state.currentUser.uid,
             };
             try {
                 await db.collection("settings").doc("shop").set(payload, { merge: true });
-                // Save to localStorage so market chat can use it even without Firestore
-                localStorage.setItem('geminiApiKey', payload.geminiApiKey);
-                // Also update state.settings for immediate use
-                state.settings.geminiApiKey = payload.geminiApiKey;
-                await logActivity("Updated system settings", JSON.stringify({ ...payload, geminiApiKey: payload.geminiApiKey ? "[REDACTED]" : "" }));
+                await logActivity("Updated system settings", JSON.stringify(payload));
                 showToast("Settings saved.", "success");
             } catch (err) { showToast("Could not save settings: " + err.message, "error"); }
         });
