@@ -11,8 +11,9 @@ claim that the existing app is already safe for public multi-tenant sales.
 - `POST /api/ai/generate` verifies a Firebase ID token, uses the server-only
   Gemini key, and applies a Firestore transaction-based daily token/request
   reservation. The market research and assistant frontend now call this route.
-  Paid limits are granted only from a server-maintained
-  `users/{uid}.billing` record with `source: "whop"` and `status: "active"`.
+  Paid limits are granted only from Firebase custom claims
+  (`billing_source=whop`, `billing_status=active`, `billing_plan=<tier>`), which
+  must be written by a trusted Admin SDK process after Whop membership verification.
 - `POST /api/webhooks/whop` verifies the raw Whop webhook signature and stores
   an idempotent event receipt in `whopWebhookInbox`. It intentionally does not
   grant a plan until the exact Whop product/variant IDs and membership lookup
