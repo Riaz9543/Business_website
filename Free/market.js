@@ -808,7 +808,7 @@ User question: ${userMessage}
             const response = await generated.response;
             result = { text: response.text(), grounding: null, usageMetadata: response.usageMetadata || null };
         }
-        const usage = window.PlanLimits ? PlanLimits.recordAIUsage(result.usageMetadata) : null;
+        const usage = window.PlanLimits ? PlanLimits.recordAIUsage(result.usageMetadata, Math.ceil((context.length + result.text.length) / 4)) : null;
         if (usage) result.text += "\n\n[Session usage: " + usage.used + "/" + usage.limit + " tokens]";
         return result;
     } catch (err) {
