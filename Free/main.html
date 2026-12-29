@@ -659,18 +659,14 @@
                                     <input type="number" min="0" class="form-control" id="settingThreshold" style="max-width:160px" />
                                 </div>
 
-                                <!-- Gemini API Key -->
+                                <!-- AI credentials are server-only -->
                                 <div class="mb-3">
-                                    <label class="form-label small">
-                                        Gemini API Key
-                                        <span class="text-muted">(for real‑time market research)</span>
-                                    </label>
+                                    <label class="form-label small">AI provider configuration</label>
                                     <input type="text" class="form-control" id="settingGeminiKey"
-                                           placeholder="AIzaSy..." style="font-family:monospace;" />
+                                           value="Managed securely in Vercel server environment" disabled />
                                     <div class="form-text small">
-                                        Get your free key from
-                                        <a href="https://aistudio.google.com/apikey" target="_blank">Google AI Studio</a>.
-                                        This key is stored securely and used to power the AI Market Assistant with live search.
+                                        The AI key is no longer entered or stored in browser settings. Configure
+                                        <code>GEMINI_API_KEY</code> in the Vercel project environment variables.
                                     </div>
                                 </div>
 
@@ -1561,6 +1557,7 @@
     <script defer src="pos.js"></script>
     <script defer  src="market.js"></script>
     <script defer src="barcode.js"></script>
+    <script defer src="plan-limits.js"></script>
     <script defer src="app.js"></script>
 
     <!-- ==========================================================

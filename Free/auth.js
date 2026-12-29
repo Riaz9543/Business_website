@@ -50,6 +50,7 @@ auth.onAuthStateChanged(async (user) => {
             name: profile.name || user.email,
             email: user.email,
             role: profile.role || "staff",
+            plan: profile.plan || "free",
         };
         document.getElementById("authScreen").style.display = "none";
         document.getElementById("appShell").style.display = "block";

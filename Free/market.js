@@ -107,32 +107,21 @@ async function getChatSession() {
 }
 
 // ─── Gemini REST API with Google Search Grounding ────────
-function getGeminiApiKey() {
-    if (state.settings?.geminiApiKey) return state.settings.geminiApiKey;
-    return localStorage.getItem('geminiApiKey') || '';
-}
-
-async function callGeminiWithGrounding(prompt, apiKey) {
-    const model = 'gemini-2.5-flash'; // stable, supports grounding
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-    const requestBody = {
-        contents: [{ parts: [{ text: prompt }] }],
-        tools: [{ googleSearch: {} }]
-    };
-
-    const response = await fetch(url, {
+async function callGeminiWithGrounding(prompt, _legacyApiKey, useWebSearch = true) {
+    const currentUser = auth.currentUser;
+    if (!currentUser) throw new Error('Please sign in again to use the AI assistant.');
+    const idToken = await currentUser.getIdToken();
+    const response = await fetch('/api/ai/generate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(requestBody)
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + idToken,
+        },
+        body: JSON.stringify({ prompt, useWebSearch }),
     });
-
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error?.message || 'Gemini API error');
-    const candidate = data.candidates?.[0];
-    if (!candidate) throw new Error('No candidate returned');
-    const text = candidate.content?.parts?.[0]?.text || 'No text returned.';
-    const grounding = candidate.groundingMetadata || null;
-    return { text, grounding };
+    if (!response.ok) throw new Error(data.error || 'Server AI request failed.');
+    return data;
 }
 
 // ─── Dedicated Event Fetcher ─────────────────────────────
@@ -245,14 +234,13 @@ async function runMarketResearch(forceRefresh = false) {
     updateMarketStatus('🔍 Fetching latest market trends & events...', 'info');
 
     try {
-        const apiKey = getGeminiApiKey();
-        if (!apiKey) {
-            throw new Error('Gemini API key missing. Please set it in System Settings.');
+        if (window.PlanLimits && !PlanLimits.canUseAI()) {
+            const status = PlanLimits.aiStatus();
+            return { text: "AI assistant limit reached. Used " + status.used + " of " + status.limit + " session tokens. Start a new session or upgrade your plan.", grounding: null };
         }
-
         let rawData;
         try {
-            rawData = await fetchAndStoreRawMarketData(apiKey, forceRefresh);
+            rawData = await fetchAndStoreRawMarketData(null, forceRefresh);
         } catch (err) {
             console.warn('Raw data fetch failed:', err);
             const today = new Date().toISOString().split('T')[0];
@@ -330,10 +318,8 @@ Return ONLY valid JSON in this exact structure:
 }
 `;
 
-        const model = await getAIModel();
-        const result = await model.generateContent(analysisPrompt);
-        const response = await result.response;
-        let text = response.text();
+        const result = await callGeminiWithGrounding(analysisPrompt, null, false);
+        let text = result.text;
 
         text = text.replace(/```json/g, '').replace(/```/g, '').trim();
         const parsed = JSON.parse(text);
@@ -771,11 +757,6 @@ let useWebSearch = true;
 
 async function sendChatMessage(userMessage) {
     try {
-        const apiKey = getGeminiApiKey();
-        if (!apiKey) {
-            return { text: '⚠️ No Gemini API key found. Please set it in System Settings.', grounding: null };
-        }
-
         const toggle = document.getElementById('webSearchToggle');
         if (toggle) useWebSearch = toggle.checked;
 
@@ -794,15 +775,10 @@ async function sendChatMessage(userMessage) {
 User question: ${userMessage}
 `;
 
-        if (useWebSearch) {
-            return await callGeminiWithGrounding(context, apiKey);
-        } else {
-            const model = await getAIModel();
-            const result = await model.generateContent(context);
-            const response = await result.response;
-            const text = response.text();
-            return { text, grounding: null };
-        }
+        let result = await callGeminiWithGrounding(context, null, useWebSearch);
+        const usage = window.PlanLimits ? PlanLimits.recordAIUsage(result.usageMetadata, Math.ceil((context.length + result.text.length) / 4)) : null;
+        if (usage) result.text += "\n\n[Session usage: " + usage.used + "/" + usage.limit + " tokens]";
+        return result;
     } catch (err) {
         console.error('Chat error:', err);
         return { text: `Error: ${err.message}`, grounding: null };
