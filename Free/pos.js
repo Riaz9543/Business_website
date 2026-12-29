@@ -114,6 +114,11 @@ function recalcTotals() {
 
 async function completeSale() {
     if (!state.cart.length) { showToast("Cart is empty.", "warning"); return; }
+    if (window.PlanLimits && !PlanLimits.canCompleteSale(state.sales)) {
+        const cap = PlanLimits.limits().salesPerMonth;
+        showToast("Monthly sales limit reached (" + cap + "). Upgrade your plan to continue. Existing sales remain available.", "warning");
+        return;
+    }
     const subtotal = state.cart.reduce((sum, l) => sum + l.price * l.qty, 0);
     const discountRaw = parseFloat(document.getElementById("posDiscount").value) || 0;
     const discountType = document.getElementById("posDiscountType").value;
