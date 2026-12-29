@@ -50,14 +50,14 @@ async function requireUser(req) {
     error.status = 403;
     throw error;
   }
-  return { uid: decoded.uid, profile: userSnap.data(), db };
+  return { uid: decoded.uid, claims: decoded, profile: userSnap.data(), db };
 }
 
-function currentPlan(profile) {
-  // Only a verified, server-maintained billing object can grant a paid plan.
-  const billing = profile.billing || {};
-  if (billing.status !== "active" || billing.source !== "whop") return "free";
-  const plan = String(billing.plan || "free").toLowerCase();
+function currentPlan(claims) {
+  // Firebase custom claims can only be assigned by a trusted Admin SDK process.
+  // Never trust a plan field supplied by the browser or an editable profile doc.
+  if (claims.billing_status !== "active" || claims.billing_source !== "whop") return "free";
+  const plan = String(claims.billing_plan || "free").toLowerCase();
   return Object.hasOwn(PLAN_LIMITS, plan) ? plan : "free";
 }
 
@@ -65,13 +65,13 @@ async function handleAi(req, res) {
   if (req.method !== "POST") return send(res, 405, { error: "Method not allowed." });
   if (!process.env.GEMINI_API_KEY) return send(res, 503, { error: "Server AI is not configured yet." });
 
-  const { uid, profile, db } = await requireUser(req);
+  const { uid, claims, db } = await requireUser(req);
   const body = req.body && typeof req.body === "object" ? req.body : JSON.parse(await readRawBody(req));
   const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
   const useWebSearch = body.useWebSearch === true;
   if (!prompt || prompt.length > 30000) return send(res, 400, { error: "Prompt is required and must be 30,000 characters or fewer." });
 
-  const plan = currentPlan(profile);
+  const plan = currentPlan(claims);
   const limits = PLAN_LIMITS[plan];
   const dateKey = new Date().toISOString().slice(0, 10);
   const usageRef = db.collection("aiUsage").doc(uid + "_" + dateKey);
