@@ -1702,7 +1702,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 localStorage.setItem('geminiApiKey', payload.geminiApiKey);
                 // Also update state.settings for immediate use
                 state.settings.geminiApiKey = payload.geminiApiKey;
-                await logActivity("Updated system settings", JSON.stringify(payload));
+                await logActivity("Updated system settings", JSON.stringify({ ...payload, geminiApiKey: payload.geminiApiKey ? "[REDACTED]" : "" }));
                 showToast("Settings saved.", "success");
             } catch (err) { showToast("Could not save settings: " + err.message, "error"); }
         });
